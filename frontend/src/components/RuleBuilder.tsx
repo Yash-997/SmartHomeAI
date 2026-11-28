@@ -94,7 +94,7 @@ export default function RuleBuilder({ devices, rule, initial, onClose, onSaved }
   }
 
   return (
-    <div className="fixed inset-0 z-10 overflow-y-auto bg-[#292b35]/35 p-4" role="dialog" aria-modal="true" aria-label="Automation rule">
+    <div className="fixed inset-0 z-10 overflow-y-auto bg-scrim p-4" role="dialog" aria-modal="true" aria-label="Automation rule">
       <form onSubmit={submit} noValidate className="mx-auto my-4 w-full max-w-2xl space-y-5 rounded-2xl bg-slate-800 p-6 shadow-lg sm:p-8">
         <h2 className="text-lg font-semibold">{rule ? 'Edit rule' : 'New automation rule'}</h2>
         {formError && <p className="rounded bg-red-500/10 p-2 text-sm text-red-400">{formError}</p>}
@@ -120,7 +120,7 @@ export default function RuleBuilder({ devices, rule, initial, onClose, onSaved }
 
         {/* ---- when ---- */}
         <fieldset className="space-y-3 rounded-xl bg-slate-900/60 p-4">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-indigo-400">When</legend>
+          <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-accent">When</legend>
           <div className="flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2">
               <input type="radio" name="trigger" checked={draft.trigger === 'TELEMETRY'} onChange={() => set('trigger', 'TELEMETRY')} />
@@ -225,7 +225,7 @@ export default function RuleBuilder({ devices, rule, initial, onClose, onSaved }
 
         {/* ---- then ---- */}
         <fieldset className="space-y-3 rounded-xl bg-slate-900/60 p-4">
-          <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-indigo-400">Then</legend>
+          <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-accent">Then</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Output" error={errors['action.action']}>
               <select className={`${input} ${border(!!errors['action.action'])}`} value={draft.action} onChange={(e) => changeAction(e.target.value)}>

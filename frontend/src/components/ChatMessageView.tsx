@@ -200,9 +200,9 @@ export default function ChatMessageView({ message, onSuggestionChange, onFollowU
           <div key={i} className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
             <p className="font-medium text-amber-200">Device command waiting for your confirmation</p>
             <p className="mt-1 text-slate-100">{a.description}</p>
-            <p className="mt-1 text-xs text-slate-400">Nothing has been sent. Review it and confirm to send it to the device.</p>
+            <p className="mt-1 text-xs text-slate-300">Nothing has been sent. Review it and confirm to send it to the device.</p>
             {onAction && (
-              <button type="button" onClick={() => onAction(a)} className="mt-2 rounded-md bg-amber-500/80 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-amber-400">
+              <button type="button" onClick={() => onAction(a)} className="mt-2 rounded-md bg-amber-500/80 px-3 py-1.5 text-xs font-medium text-on-amber hover:bg-amber-400">
                 Review and confirm
               </button>
             )}

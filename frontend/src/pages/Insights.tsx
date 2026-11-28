@@ -122,7 +122,7 @@ export default function Insights() {
                   </PanelBoundary>
                 </Disclosure>
                 <Disclosure title="Anomaly detector benchmark" hint="A separate generated dataset for testing anomaly detectors. It does not feed the predictive occupancy model."
-                  badge={<span className="rounded bg-indigo-900 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-indigo-600 ring-1 ring-inset ring-line">SYNTHETIC</span>}>
+                  badge={<span className="rounded bg-indigo-900 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-accent ring-1 ring-inset ring-line">SYNTHETIC</span>}>
                   <PanelBoundary title="Anomaly detector benchmark">
                     <SyntheticPanel key={`s-${deviceId}`} deviceId={deviceId} />
                   </PanelBoundary>

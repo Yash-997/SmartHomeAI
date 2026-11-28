@@ -7,6 +7,10 @@
  * the burgundy accent (burgundy primary buttons with white text). Semantic colours: green = success, amber = warning,
  * red = critical, sky = information. Text shades are deepened so they read on white (AA contrast or better).
  *
+ * Themes: the @theme values are the light theme. "Midnight Plum" (dark) only re-assigns the same variables further down,
+ * under :root[data-theme="dark"], so components never branch on the theme. Use `accent` (burgundy in light, champagne in
+ * dark) for text and lines; `indigo-400..600` are fills that carry white text in both themes.
+ *
  *   slate-950  #F8F6F4  page background        slate-900  #FBF9F8  sidebar, wells inside cards, inputs
  *   slate-800  #FFFFFF  cards                  slate-700  #F2E9ED  light burgundy surfaces (chips, hover, tooltips)
  *   slate-600  #E6D8DE  stronger surface       slate-100  #292B35  primary text    slate-400 #74717A secondary text
@@ -81,14 +85,154 @@
   --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+/* Role tokens. `static`: always emitted, because some are only read through var() (SVG attributes, plain CSS). */
+@theme static {
+  --color-accent: #713b50;
+  --color-accent-hover: #8b5369;
+  --color-chart: #713b50;
+  --color-chart-muted: #c3a7b2;
+  --color-chart-compare: #2f6f73;
+  --color-scrim: rgb(41 43 53 / 0.35);
+  --color-knob: #ffffff;
+  --color-on-amber: #292b35;
+  --color-brand-ink: #713b50;
+}
+
+/* Surface and effect values used only by the plain CSS in this file. */
+:root {
+  --surface-control: #ffffff;
+  --surface-input: #ffffff;
+  --line-hover: #cdbfc5;
+  --scrollbar-thumb: #d6c4cb;
+  --wash-top: rgb(166 109 130 / 0.10);
+  --wash-bottom: rgb(242 233 237 / 0.9);
+  --btn-primary-bg: #713b50;
+  --btn-primary-from: #7d4459;
+  --btn-primary-to: #713b50;
+  --btn-primary-hover-from: #8b5369;
+  --btn-primary-hover-to: #7a4258;
+  --shimmer: rgb(255 255 255 / 0.65);
+  --backdrop-a: #a66d82;
+  --backdrop-b: #e7d3db;
+  --aurora-a: rgb(166 109 130 / 0.30);
+  --aurora-b: rgb(231 211 219 / 0.75);
+  --grid-line: rgb(113 59 80 / 0.05);
+  --focus-glow: rgb(113 59 80 / 0.12);
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Midnight Plum (dark theme)
+ * ---------------------------------------------------------------------------------------- */
+:root[data-theme="dark"] {
+  --color-slate-50: #f6f1f4;
+  --color-slate-100: #eae3e8; /* primary text */
+  --color-slate-200: #dad1d8;
+  --color-slate-300: #c4bac2;
+  --color-slate-400: #a69ba8; /* secondary text */
+  --color-slate-500: #a69ba8;
+  --color-slate-600: #4a3f4f; /* stronger surface */
+  --color-slate-700: #39313f; /* chips, hover, tooltips */
+  --color-slate-800: #2b2530; /* cards */
+  --color-slate-900: #211d25; /* sidebar, wells, inputs */
+  --color-slate-950: #17151b; /* page background */
+
+  /* 50-300: champagne text shades. 400-700: burgundy fills. 800-950: plum tints. */
+  --color-indigo-50: #f7eedb;
+  --color-indigo-100: #efdfbd;
+  --color-indigo-200: #e6cd9a;
+  --color-indigo-300: #d6b477;
+  --color-indigo-400: #75445b; /* primary burgundy */
+  --color-indigo-500: #84506a;
+  --color-indigo-600: #75445b;
+  --color-indigo-700: #5c394a;
+  --color-indigo-800: #523848;
+  --color-indigo-900: #403039;
+  --color-indigo-950: #352a33;
+
+  --color-green-300: #52c79d; /* success text; the fills below are the palette value */
+  --color-green-400: #35b88a;
+  --color-green-500: #35b88a;
+  --color-green-600: #23805f;
+  --color-green-700: #1d6e52;
+  --color-emerald-200: #8fdcbe;
+  --color-emerald-300: #35b88a;
+  --color-emerald-400: #35b88a;
+  --color-emerald-500: #35b88a;
+  --color-amber-200: #f0cf95;
+  --color-amber-300: #e8bb6f;
+  --color-amber-400: #e0aa55; /* warning */
+  --color-amber-500: #e0aa55;
+  /* Red text shades are lifted above the critical red so small text stays readable on cards and tints. */
+  --color-red-200: #f6bac0;
+  --color-red-300: #f29299;
+  --color-red-400: #ec7a84;
+  --color-red-500: #e15d68; /* critical */
+  --color-red-600: #b5404c;
+  --color-red-900: #5a2b33;
+  --color-red-950: #43252c;
+  --color-sky-300: #94bce6;
+  --color-sky-400: #7ea9d8;
+  --color-sky-500: #6595c8;
+
+  --color-brand: #75445b;
+  --color-line: #403743; /* borders */
+  --color-line-strong: #53485a;
+
+  --color-accent: #d6b477; /* champagne */
+  --color-accent-hover: #e6cd9a;
+  --color-chart: #d6b477;
+  --color-chart-muted: #b8839d;
+  --color-chart-compare: #5fb9bd;
+  --color-scrim: rgb(14 11 17 / 0.68);
+  --color-knob: #eae3e8;
+  --color-on-amber: #17151b;
+  --color-brand-ink: #eae3e8;
+
+  --shadow-lg: 0 1px 2px rgb(10 8 13 / 0.30), 0 14px 32px -20px rgb(10 8 13 / 0.65);
+  --shadow-glow: 0 0 0 1px rgb(214 180 119 / 0.18), 0 16px 40px -20px rgb(10 8 13 / 0.75);
+
+  --surface-control: #332c39;
+  --surface-input: #211d25;
+  --line-hover: #665970;
+  --scrollbar-thumb: #53485a;
+  --wash-top: rgb(117 68 91 / 0.14);
+  --wash-bottom: transparent;
+  --btn-primary-bg: #75445b;
+  --btn-primary-from: #7a475f;
+  --btn-primary-to: #75445b;
+  --btn-primary-hover-from: #875069;
+  --btn-primary-hover-to: #814c64;
+  --shimmer: rgb(234 227 232 / 0.07);
+  --backdrop-a: #75445b;
+  --backdrop-b: #523848;
+  --aurora-a: rgb(117 68 91 / 0.28);
+  --aurora-b: rgb(82 56 72 / 0.30);
+  --grid-line: rgb(234 227 232 / 0.035);
+  --focus-glow: rgb(214 180 119 / 0.18);
+}
+
+/* Native controls: color-scheme (below) handles date/time pickers and scrollbars; these cover the rest. */
+:root[data-theme="dark"] input:is([type="checkbox"], [type="radio"]) {
+  accent-color: var(--color-accent);
+}
+
+:root[data-theme="dark"] option {
+  background-color: var(--color-slate-900);
+  color: var(--color-slate-100);
+}
+
 @layer base {
   html {
     color-scheme: light;
     background-color: var(--color-slate-950);
-    background-image: radial-gradient(120% 80% at 0% 0%, rgb(166 109 130 / 0.10), transparent 60%),
-      radial-gradient(90% 70% at 100% 100%, rgb(242 233 237 / 0.9), transparent 65%);
+    background-image: radial-gradient(120% 80% at 0% 0%, var(--wash-top), transparent 60%),
+      radial-gradient(90% 70% at 100% 100%, var(--wash-bottom), transparent 65%);
     background-attachment: fixed;
     -webkit-text-size-adjust: 100%;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
   }
 
   body {
@@ -112,12 +256,12 @@
 
   * {
     scrollbar-width: thin;
-    scrollbar-color: #d6c4cb transparent;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 
   /* One clear focus style for keyboard users, everywhere. */
   :focus-visible {
-    outline: 2px solid var(--color-indigo-400);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
@@ -125,7 +269,7 @@
   select:focus-visible,
   textarea:focus-visible {
     outline-offset: 0;
-    border-color: var(--color-indigo-400);
+    border-color: var(--color-accent);
   }
 
   button:not(:disabled) {
@@ -245,14 +389,14 @@ main[class~="bg-slate-900"] {
 
 /* Small helpers used by the redesigned screens. */
 .btn-primary {
-  background-color: #713b50;
-  background-image: linear-gradient(180deg, #7d4459, #713b50);
+  background-color: var(--btn-primary-bg);
+  background-image: linear-gradient(180deg, var(--btn-primary-from), var(--btn-primary-to));
   color: #ffffff;
   font-weight: 650;
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 8px 20px -12px rgb(113 59 80 / 0.7);
 }
 .btn-primary:hover:not(:disabled) {
-  background-image: linear-gradient(180deg, #8b5369, #7a4258);
+  background-image: linear-gradient(180deg, var(--btn-primary-hover-from), var(--btn-primary-hover-to));
   box-shadow: 0 1px 0 rgb(255 255 255 / 0.14) inset, 0 10px 26px -10px rgb(113 59 80 / 0.55);
   transform: translateY(-1px);
 }
@@ -261,10 +405,10 @@ main[class~="bg-slate-900"] {
 
 .btn-secondary {
   border: 1px solid var(--color-line-strong);
-  background-color: #ffffff;
+  background-color: var(--surface-control);
   color: var(--color-slate-100);
 }
-.btn-secondary:hover:not(:disabled) { background-color: var(--color-slate-700); border-color: #cdbfc5; }
+.btn-secondary:hover:not(:disabled) { background-color: var(--color-slate-700); border-color: var(--line-hover); }
 .btn-secondary:disabled { opacity: 0.5; }
 
 .btn-danger {
@@ -331,7 +475,7 @@ details[open] > :not(summary) {
 
 .skeleton {
   background-color: var(--color-slate-700);
-  background-image: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.65) 50%, transparent 100%);
+  background-image: linear-gradient(90deg, transparent 0%, var(--shimmer) 50%, transparent 100%);
   background-size: 60% 100%;
   background-repeat: no-repeat;
   animation: shimmer 1.6s ease-in-out infinite;
@@ -359,14 +503,14 @@ details[open] > :not(summary) {
 .backdrop-shape-a {
   top: -35vmax;
   left: -20vmax;
-  background: radial-gradient(closest-side, #a66d82, transparent);
+  background: radial-gradient(closest-side, var(--backdrop-a), transparent);
   animation: drift-a 55s ease-in-out infinite alternate;
 }
 
 .backdrop-shape-b {
   bottom: -40vmax;
   right: -25vmax;
-  background: radial-gradient(closest-side, #e7d3db, transparent);
+  background: radial-gradient(closest-side, var(--backdrop-b), transparent);
   animation: drift-b 70s ease-in-out infinite alternate;
 }
 
@@ -414,22 +558,22 @@ details[open] > :not(summary) {
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--color-indigo-400);
+  color: var(--color-accent);
 }
 
 /* Inputs: a soft burgundy glow on focus instead of a hard ring. */
 .field-input {
   border: 1px solid var(--color-line-strong);
-  background-color: #ffffff;
+  background-color: var(--surface-input);
   transition: border-color 180ms ease, box-shadow 220ms ease, background-color 180ms ease;
 }
-.field-input:hover { border-color: #cdbfc5; }
+.field-input:hover { border-color: var(--line-hover); }
 .field-input:focus,
 .field-input:focus-visible {
   outline: none;
-  border-color: var(--color-indigo-400);
-  background-color: #ffffff;
-  box-shadow: 0 0 0 4px rgb(113 59 80 / 0.12);
+  border-color: var(--color-accent);
+  background-color: var(--surface-input);
+  box-shadow: 0 0 0 4px var(--focus-glow);
 }
 .field-input[aria-invalid="true"] { border-color: var(--color-red-400); }
 
@@ -450,17 +594,17 @@ details[open] > :not(summary) {
 }
 .aurora-a {
   width: 60vmax; height: 60vmax; top: -25vmax; left: -15vmax;
-  background: radial-gradient(closest-side, rgb(166 109 130 / 0.30), transparent);
+  background: radial-gradient(closest-side, var(--aurora-a), transparent);
   animation: aurora-a 28s ease-in-out infinite alternate;
 }
 .aurora-b {
   width: 55vmax; height: 55vmax; bottom: -30vmax; right: -15vmax;
-  background: radial-gradient(closest-side, rgb(231 211 219 / 0.75), transparent);
+  background: radial-gradient(closest-side, var(--aurora-b), transparent);
   animation: aurora-b 34s ease-in-out infinite alternate;
 }
 .grid-lines {
-  background-image: linear-gradient(rgb(113 59 80 / 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(113 59 80 / 0.05) 1px, transparent 1px);
+  background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: 56px 56px;
   mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
 }
@@ -515,7 +659,7 @@ details[open] > :not(summary) {
   inset: 0;
   width: 40%;
   border-radius: inherit;
-  background: linear-gradient(90deg, transparent, var(--color-indigo-400), transparent);
+  background: linear-gradient(90deg, transparent, var(--color-accent), transparent);
   animation: progress-slide 1.2s ease-in-out infinite;
 }
 

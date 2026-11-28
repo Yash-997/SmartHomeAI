@@ -146,7 +146,7 @@ export default function OutputControls({
                   </m.span>
                 </AnimatePresence>
                 {c.detail && c.status !== 'ACKNOWLEDGED' && <span className="text-slate-500">{c.detail}</span>}
-                <span className="text-slate-600">{new Date(c.createdAt).toLocaleTimeString()}</span>
+                <span className="text-slate-500">{new Date(c.createdAt).toLocaleTimeString()}</span>
               </li>
             ))}
           </ul>

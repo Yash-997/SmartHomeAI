@@ -49,11 +49,11 @@ export default function Sparkline({ values, label, unit, decimals = 1, height = 
           </clipPath>
         </defs>
         <g clipPath={`url(#spark-${uid})`}>
-          <path d={area} fill="var(--color-indigo-400)" fillOpacity={0.08} />
-          <path d={line} fill="none" stroke="var(--color-indigo-400)" strokeWidth={1.6} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
+          <path d={area} fill="var(--color-chart)" fillOpacity={0.08} />
+          <path d={line} fill="none" stroke="var(--color-chart)" strokeWidth={1.6} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
         </g>
         {/* The latest point: a zero-length round-capped line stays a true circle even though the chart stretches to its box. */}
-        <m.line x1={lastX} y1={y(last)} x2={lastX} y2={y(last) + 0.001} stroke="var(--color-indigo-400)" strokeWidth={6} strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.2 }} />
+        <m.line x1={lastX} y1={y(last)} x2={lastX} y2={y(last) + 0.001} stroke="var(--color-chart)" strokeWidth={6} strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.6, duration: 0.2 }} />
       </svg>
       <figcaption className="mt-1 flex justify-between text-[11px] text-slate-500">
         <span>low {min.toFixed(decimals)} {unit}</span>

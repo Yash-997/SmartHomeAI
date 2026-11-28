@@ -3,6 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { m } from 'motion/react'
 import { useAuth } from '../auth'
 import Logo from '../ui/Logo'
+import ThemeToggle from '../ui/ThemeToggle'
 import {
   BoltIcon, ChatIcon, CloseIcon, DevicesIcon, HomeIcon, LogoutIcon, MenuIcon, PulseIcon, ReportIcon, ShieldIcon, SparkIcon,
 } from '../ui/icons'
@@ -29,7 +30,7 @@ const side = ({ isActive }: { isActive: boolean }) =>
   }`
 
 const tab = ({ isActive }: { isActive: boolean }) =>
-  `flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-medium ${isActive ? 'text-indigo-400' : 'text-slate-400 hover:text-slate-100'}`
+  `flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-slate-400 hover:text-slate-100'}`
 
 function UserBlock({ compact = false }: { compact?: boolean }) {
   const { user, logout } = useAuth()
@@ -78,7 +79,7 @@ export default function Shell({ children, wide = false }: { children: ReactNode;
 
   return (
     <div className="min-h-screen text-slate-100">
-      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-indigo-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950">
+      <a href="#content" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-indigo-400 focus:px-3 focus:py-2 focus:text-sm focus:font-semibold focus:text-white">
         Skip to content
       </a>
 
@@ -101,7 +102,7 @@ export default function Shell({ children, wide = false }: { children: ReactNode;
                       transition={{ type: 'spring', stiffness: 420, damping: 36 }}
                     />
                   )}
-                  <span aria-hidden="true" className={`absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-indigo-400 transition-opacity ${isActive ? 'opacity-100' : 'opacity-0'}`} />
+                  <span aria-hidden="true" className={`absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent transition-opacity ${isActive ? 'opacity-100' : 'opacity-0'}`} />
                   <I className={`relative ${isActive ? 'text-white' : ''}`} />
                   <span className="relative">{label}</span>
                 </>
@@ -109,15 +110,24 @@ export default function Shell({ children, wide = false }: { children: ReactNode;
             </NavLink>
           ))}
         </nav>
-        <UserBlock />
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3 px-1">
+            <span aria-hidden="true" className="text-xs font-medium text-slate-400">Appearance</span>
+            <ThemeToggle />
+          </div>
+          <UserBlock />
+        </div>
       </aside>
 
       {/* Phone top bar */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800 bg-slate-900/90 px-4 py-3 backdrop-blur lg:hidden">
         <Logo size={30} />
-        <button type="button" onClick={() => setMore(true)} aria-label="Account and more" className="btn-secondary grid h-9 w-9 place-items-center rounded-lg">
-          <MenuIcon />
-        </button>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button type="button" onClick={() => setMore(true)} aria-label="Account and more" className="btn-secondary grid h-9 w-9 place-items-center rounded-lg">
+            <MenuIcon />
+          </button>
+        </div>
       </header>
 
       <main id="content" tabIndex={-1} className="px-4 pb-28 pt-6 outline-none sm:px-6 lg:pb-12 lg:pl-[17rem] lg:pr-10 lg:pt-10 2xl:pr-12">
@@ -133,7 +143,7 @@ export default function Shell({ children, wide = false }: { children: ReactNode;
           </NavLink>
         ))}
         <button ref={moreRef} type="button" onClick={() => setMore(true)} aria-haspopup="dialog" aria-expanded={more}
-          className={`flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-medium ${onMoreRoute ? 'text-indigo-400' : 'text-slate-400 hover:text-slate-100'}`}>
+          className={`flex flex-1 flex-col items-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-medium ${onMoreRoute ? 'text-accent' : 'text-slate-400 hover:text-slate-100'}`}>
           <MenuIcon />
           More
         </button>
@@ -141,7 +151,7 @@ export default function Shell({ children, wide = false }: { children: ReactNode;
 
       {more && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="More">
-          <button type="button" aria-label="Close menu" tabIndex={-1} className="absolute inset-0 bg-[#292b35]/35" onClick={() => setMore(false)} />
+          <button type="button" aria-label="Close menu" tabIndex={-1} className="absolute inset-0 bg-scrim" onClick={() => setMore(false)} />
           <div ref={sheetRef} className="absolute inset-x-0 bottom-0 space-y-4 rounded-t-2xl border-t border-slate-700 bg-slate-800 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">More</h2>

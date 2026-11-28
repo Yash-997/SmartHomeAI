@@ -91,9 +91,9 @@ function LineChart({ v }: { v: Visual }) {
             {[0, H / 2, H].map((g) => (
               <line key={g} x1="0" x2={W} y1={g} y2={g} stroke="var(--color-slate-700)" strokeWidth="1" vectorEffect="non-scaling-stroke" strokeDasharray={g === H ? undefined : '3 4'} />
             ))}
-            {band && <path d={band} fill="var(--color-indigo-400)" fillOpacity="0.14" />}
-            <path d={d} fill="none" stroke="var(--color-indigo-400)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
-            {n === 1 && avg.values[0] !== null && <circle cx={x(0)} cy={y(avg.values[0])} r="4" fill="var(--color-indigo-400)" />}
+            {band && <path d={band} fill="var(--color-chart)" fillOpacity="0.14" />}
+            <path d={d} fill="none" stroke="var(--color-chart)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
+            {n === 1 && avg.values[0] !== null && <circle cx={x(0)} cy={y(avg.values[0])} r="4" fill="var(--color-chart)" />}
           </svg>
           {hover !== null && (
             <>
@@ -139,7 +139,7 @@ function BarChart({ v }: { v: Visual }) {
                 <rect x={i * slot} y={0} width={slot} height={H} fill="transparent" />
                 {s.values[i] !== null && val > 0 && (
                   <rect x={i * slot + (slot - bw) / 2} y={H - h} width={bw} height={h} rx={Math.min(4, bw / 2)}
-                    fill="var(--color-indigo-400)" fillOpacity={hover === null || hover === i ? 1 : 0.55} />
+                    fill="var(--color-chart)" fillOpacity={hover === null || hover === i ? 1 : 0.55} />
                 )}
               </g>
             )
