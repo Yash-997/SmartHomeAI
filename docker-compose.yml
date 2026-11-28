@@ -35,10 +35,6 @@ services:
     environment:
       MQTT_ADMIN_USER: ${MQTT_ADMIN_USER:-smarthome-admin}
       MQTT_ADMIN_PASSWORD: ${MQTT_ADMIN_PASSWORD:?Set MQTT_ADMIN_PASSWORD in .env}
-      GROQ_API_KEY: ${GROQ_API_KEY}
-      LLM_PROVIDER: ${LLM_PROVIDER:-groq}
-      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
-      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-120b}
     volumes:
       - mosquitto_data:/mosquitto/data
     restart: "no"
@@ -79,6 +75,10 @@ services:
       POSTGRES_PORT: "5432"
       MQTT_HOST: mosquitto
       MQTT_PORT: "1883"
+      # Ollama runs on the host. Inside this container "localhost" is the container itself.
+      OLLAMA_BASE_URL: ${OLLAMA_DOCKER_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       # Host port differs from SERVER_PORT so a backend started from the IDE (which uses SERVER_PORT) can run alongside.
       - "${BACKEND_HOST_PORT:-8082}:8081"

@@ -3,6 +3,12 @@ package com.smarthome.assistant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -52,7 +58,35 @@ public class AssistantController {
 
 	@PostMapping("/chat")
 	public ChatResponse chat(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChatRequest req) {
-		return service.chat(userId(jwt), req.conversationId(), req.message(), req.timeZone(), AssistantService.Progress.NONE);
+		UUID owner = userId(jwt);
+		try {
+			return answerWithinLimit(owner, req, AssistantService.Progress.NONE).join();
+		} catch (CompletionException e) {
+			throw failure(e);
+		}
+	}
+
+	/**
+	 * The whole chat (retrieval, database work and the model) on its own thread, with a fixed limit on how long the HTTP
+	 * request waits for it. When the limit passes, the request ends with an error; the work is not interrupted (that could
+	 * break a database write half way), so the answer may still be stored and appear in the conversation.
+	 */
+	private CompletableFuture<ChatResponse> answerWithinLimit(UUID owner, ChatRequest req, AssistantService.Progress progress) {
+		return CompletableFuture
+				.supplyAsync(() -> service.chat(owner, req.conversationId(), req.message(), req.timeZone(), progress), CHAT_THREADS)
+				.orTimeout(responseLimitMs, TimeUnit.MILLISECONDS);
+	}
+
+	private static RuntimeException failure(Throwable e) {
+		Throwable cause = e instanceof CompletionException && e.getCause() != null ? e.getCause() : e;
+		if (cause instanceof TimeoutException) {
+			return new AssistantExceptions.AssistantUnavailableException("The assistant took too long to answer. It may still finish: check your "
+					+ "conversations before asking the same question again.");
+		}
+		if (cause instanceof Error error) {
+			throw error;
+		}
+		return cause instanceof RuntimeException r ? r : new IllegalStateException(cause);
 	}
 
 	/**
@@ -64,25 +98,25 @@ public class AssistantController {
 	public org.springframework.http.ResponseEntity<SseEmitter> chatStream(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChatRequest req) {
 		UUID owner = userId(jwt);                        // read here: the worker thread has no security context
 		SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-		STREAMS.execute(() -> {
-			try {
-				ChatResponse r = service.chat(owner, req.conversationId(), req.message(), req.timeZone(), (stage, detail) -> send(emitter, "progress",
-						Map.of("stage", stage, "detail", detail)));
-				send(emitter, "done", r);
-				emitter.complete();
-			} catch (RuntimeException e) {
-				ApiErrorView err = errorView(e);
-				send(emitter, "error", err);
-				emitter.complete();
-			}
-		});
+		answerWithinLimit(owner, req, (stage, detail) -> send(emitter, "progress", Map.of("stage", stage, "detail", detail)))
+				.whenCompleteAsync((r, e) -> {
+					if (e == null) {
+						send(emitter, "done", r);
+					} else {
+						send(emitter, "error", errorView(failure(e)));
+					}
+					emitter.complete();
+				}, CHAT_THREADS);
 		// nginx (the frontend container) buffers proxied responses by default, which would hold every progress event
 		// back until the answer is complete; this header turns buffering off for this response only.
 		return org.springframework.http.ResponseEntity.ok().header("X-Accel-Buffering", "no").header("Cache-Control", "no-cache").body(emitter);
 	}
 
 	private static final long STREAM_TIMEOUT_MS = 180_000;
-	private static final java.util.concurrent.ExecutorService STREAMS = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
+	private static final ExecutorService CHAT_THREADS = Executors.newVirtualThreadPerTaskExecutor();
+	/** Under the 120 s nginx (the frontend container) waits for the API, with room for authentication and sending the reply. */
+	static final long RESPONSE_LIMIT_MS = 110_000;
+	long responseLimitMs = RESPONSE_LIMIT_MS;                  // shortened by tests
 
 	record ApiErrorView(int status, String message, Map<String, String> fieldErrors) {
 	}

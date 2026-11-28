@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import com.smarthome.assistant.LlmClient.Message;
 import com.smarthome.assistant.LlmClient.ToolCall;
+import com.smarthome.assistant.LlmClient.ToolSpec;
 import com.smarthome.assistant.LlmClient.Turn;
 import com.smarthome.assistant.tools.ToolRegistry;
 import com.smarthome.assistant.tools.ToolTypes.ToolContext;
@@ -216,6 +217,65 @@ class AssistantIntelligenceTests extends AssistantTestBase {
 
 		assertEquals("LLM_UNAVAILABLE", statusOf(r), "a model that never answers ends as unavailable, not as an endless loop");
 		assertTrue(r.get("assistantMessage").get("extras").get("tools").size() <= 6 + 3);
+	}
+
+	@Test
+	void afterThePlannerCreatedAReportTheModelIsNotOfferedCreateReport() throws Exception {
+		String token = newUserToken();
+		pairNamed(token, "Heron Hall");
+		llm.turnsWith(c -> new Turn("Your weekly report is saved under Reports.", List.of()));
+
+		JsonNode r = ask(token, "Generate a weekly report");
+
+		assertEquals("ANSWERED", statusOf(r));
+		List<String> offered = llm.toolLists().get(0).stream().map(ToolSpec::name).toList();
+		assertFalse(offered.contains("create_report"), offered.toString());
+		assertEquals(registry.names().stream().filter(n -> !n.equals("create_report")).toList(), offered, "every other tool is still offered");
+		assertEquals(1, r.get("assistantMessage").get("extras").get("reports").size());
+		assertEquals(1, json(getAs(token, "/api/reports")).size());
+	}
+
+	@Test
+	void aCreateReportCallThatWasNotOfferedIsNotExecuted() throws Exception {
+		String token = newUserToken();
+		pairNamed(token, "Plover Pantry");
+		AtomicInteger round = new AtomicInteger();
+		llm.turnsWith(c -> {
+			if (round.getAndIncrement() == 0) {                // a model may ask for a tool it was not given
+				return new Turn("", List.of(new ToolCall("r1", "create_report", "{\"kind\":\"weekly\"}")));
+			}
+			Message last = c.messages().get(c.messages().size() - 1);
+			assertTrue(last.content().contains("already created"), last.content());
+			return new Turn("Your weekly report is saved under Reports.", List.of());
+		});
+
+		JsonNode r = ask(token, "Generate a weekly report");
+
+		assertEquals("ANSWERED", statusOf(r));
+		assertEquals(2, llm.toolLists().size());
+		assertTrue(llm.toolLists().stream().allMatch(list -> list.stream().noneMatch(t -> t.name().equals("create_report"))), "in every round");
+		assertEquals(1, r.get("assistantMessage").get("extras").get("reports").size());
+		assertEquals(1, json(getAs(token, "/api/reports")).size());
+	}
+
+	@Test
+	void withoutAPlannedReportTheModelCanStillCreateOne() throws Exception {
+		String token = newUserToken();
+		pairNamed(token, "Dunlin Den");
+		llm.turnsWith(c -> {
+			Message last = c.messages().get(c.messages().size() - 1);
+			if (!"tool".equals(last.role())) {
+				return new Turn("", List.of(new ToolCall("r1", "create_report", "{\"kind\":\"weekly\"}")));
+			}
+			return new Turn("I saved it under Reports.", List.of());
+		});
+
+		JsonNode r = ask(token, "Please save a summary of this week that I can download");   // the planner does not act on this
+
+		assertEquals("ANSWERED", statusOf(r));
+		assertTrue(llm.toolLists().get(0).stream().anyMatch(t -> t.name().equals("create_report")), "the tool is offered");
+		assertEquals(1, r.get("assistantMessage").get("extras").get("reports").size());
+		assertEquals(1, json(getAs(token, "/api/reports")).size());
 	}
 
 	@Test

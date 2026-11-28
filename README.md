@@ -365,7 +365,7 @@ question ─► validate, rate limit, load conversation focus
          ─► safety: active gas incidents?  (deterministic banner, independent of the AI)
          ─► QueryPlanner: which database tools does this question obviously need?  ─► ToolRegistry ─► SQL aggregates
          ─► HybridRetriever: BM25 keyword + pgvector cosine, fused (RRF) and reranked over YOUR chunks + shared help
-         ─► LLM (Groq / OpenAI-compatible / Anthropic) with all of it as numbered, fenced DATA and the tool catalogue;
+         ─► local LLM (Ollama) with all of it as numbered, fenced DATA and the tool catalogue;
             the model may call more tools (validated, owner-scoped, max 3 rounds / 6 calls)
          ─► GroundingCheck (citations + every number must appear in a source) ─► answer + charts/tables + sources
                                                                                 + follow-up questions + proposed actions
@@ -379,9 +379,8 @@ question ─► validate, rate limit, load conversation focus
 | `assistant.tools.ToolRegistry` + `SmartHomeTools` | The allow-list of 13 tools: `get_current_readings`, `get_sensor_statistics`, `get_sensor_trend`, `compare_periods`, `get_motion_activity`, `get_device_status`, `get_anomalies`, `get_automation_history`, `get_security_events`, `get_system_health`, `search_knowledge`, `create_report`, `propose_device_command`. Arguments are checked by `ToolArgs` against each tool's declared parameters: unknown names, wrong types, values outside enums or ranges, bad dates, over-long strings and non-object JSON are rejected with a message the model can act on. Devices resolve only among the caller's own devices. **There is no SQL tool and no tool that changes settings, rules or devices.** |
 | `assistant.QueryPlanner` | Deterministic first pass: recognises sensors, periods (including ISO dates), comparisons ("than yesterday", "the day before"), trends, motion, anomalies, security, health, devices and report requests, and resolves follow-ups from the stored conversation focus (`chat_conversations.context_json`). Its results are fetched *before* the model runs, so real numbers are always there, and they are the answer when no model is available. |
 | `assistant.HybridRetriever` | Query preprocessing (stems, stop words, synonyms such as temp → temperature, smoke → gas), keyword candidates via bound `LIKE` parameters scored with Okapi BM25, vector search, reciprocal-rank fusion and explainable boosts (a device you name; device status first for reading questions). It only reorders owner-scoped results. |
-| `LlmProviderOrchestrator` | The `LlmClient` the assistant uses: primary provider (default Gemini) with one fallback attempt (default Groq) on HTTP 429, 5xx, timeout or network error. 400/401/403/404 and missing configuration never fail over; a provider without a key is skipped. After a recoverable primary failure the primary is skipped for `LLM_FAILOVER_COOLDOWN_SECONDS` (60). Tools run in `AssistantService` between model calls, so a failover never repeats a tool. |
-| `GeminiLlmProvider` | Native Gemini `generateContent` API (`x-goog-api-key` header), tool calling via `functionDeclarations` / `parametersJsonSchema`, thought signatures carried back on function calls. |
-| `GroqLlmProvider` / `HttpLlmClient` | `groq` (default base URL `https://api.groq.com/openai/v1`), `openai` (any OpenAI-compatible server) or `anthropic`, with native tool calling in both wire formats. If the provider rejects a tool request (e.g. Groq's 400 `tool_use_failed`) the question is answered once more without tools from the data already fetched. |
+| `assistant.OllamaLlmClient` | The language model: a local one served by Ollama, called at its native `/api/chat` with tool calling, thinking off, no token streaming and a context window set per request (`OLLAMA_NUM_CTX`). If a prompt is estimated not to fit, the oldest earlier turns are left out of that request. There is no cloud provider and no fallback to one. If the model's tool request fails with an unusable reply, the question is answered once more without tools from the data already fetched. |
+| Time limits | One model call: at most `OLLAMA_TIMEOUT`. All model calls of an answer end within 100 s of the chat request starting (retrieval and database time included), after which the database-built answer is returned. `/chat` and `/chat/stream` themselves end after 110 s whatever is slow, inside nginx's 120 s; the work is not interrupted, so a late answer may still appear in the conversation. |
 | `PromptBuilder` | Fixed rules in the system message; retrieved chunks *and* tool results are numbered DATA (`[S1]…`) inside a fenced `<<<CONTEXT token>>>` block or tool messages, defanged so they cannot close the block. The conversation focus is passed as a separate line. |
 | `GroundingCheck` | Normalises citation styles (`【S1】` → `[S1]`), removes citations to non-existent sources, and flags any number that appears in no source (allowing rounding). |
 | `report.*` | `ReportBuilder` (deterministic; no model writes any part of a report), `PdfRenderer` (dependency-free PDF: Helvetica, tables, line and bar charts), `ReportService`, `ReportController`. |
@@ -392,14 +391,11 @@ Migrations: `V7__assistant.sql`, `V8__assistant_vectors.sql` (vendor-specific), 
 
 | Variable | Meaning |
 |---|---|
-| `LLM_PROVIDER` | `gemini` (default), `groq`, `openai` (any OpenAI-compatible server), `anthropic`, or `none` |
-| `LLM_PRIMARY_PROVIDER` | provider asked first; unset = `LLM_PROVIDER` |
-| `LLM_FALLBACK_PROVIDER` | `groq` (default) or `none`; ignored when equal to the primary |
-| `GEMINI_API_KEY` / `GEMINI_MODEL` | Gemini key and model (default `gemini-3-flash-preview`); `GEMINI_THINKING_LEVEL` default `low` |
-| `GROQ_API_KEY` / `GROQ_MODEL` | Groq key and model (default `openai/gpt-oss-120b`) |
-| `LLM_API_KEY` | key for `openai` / `anthropic`. Keys are only sent in a request header, never logged or returned |
-| `LLM_BASE_URL` / `LLM_MODEL` | for `openai` / `anthropic`: blank base = the provider's own address (`http://localhost:11434/v1` for Ollama) |
-| `LLM_TIMEOUT_SECONDS` | default 30 |
+| `LLM_PROVIDER` | `ollama` (default) or `none` |
+| `OLLAMA_MODEL` | the exact tag from `ollama list`, for example `qwen3.5:4b`; blank = no language model |
+| `OLLAMA_BASE_URL` | default `http://localhost:11434`. In Docker Compose the backend gets `http://host.docker.internal:11434` (override with `OLLAMA_DOCKER_BASE_URL`) |
+| `OLLAMA_TIMEOUT` | longest single model call in milliseconds, default `120000` (see the time limits above) |
+| `OLLAMA_NUM_CTX` | context window in tokens, default `16384` |
 | `EMBEDDING_PROVIDER` | `local` (default) or `openai`; `EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` for `openai` |
 | `ML_TIME_ZONE` | default zone for "today"/"yesterday" when the browser sends none (default `Asia/Kolkata`) |
 
@@ -448,8 +444,8 @@ Answers render as Markdown with `[S1]` citation badges, charts (average line wit
 
 ### Manual verification
 
-1. Without `LLM_*` variables, ask "What was the average temperature today?": you get the database statistics, labelled "No AI model: answer built directly from your data".
-2. With Groq configured, ask the same, then "compare it with yesterday": the second answer uses `compare_periods` for the same sensor (see "Data used").
+1. With `LLM_PROVIDER=none` (AI disabled), ask "What was the average temperature today?": you get the database statistics, labelled "No AI model: answer built directly from your data". Ollama is the default, so this step needs `LLM_PROVIDER=none` set explicitly; with `LLM_PROVIDER=ollama` the answer is written by the local model.
+2. With Ollama running and `OLLAMA_MODEL` set, ask the same, then "compare it with yesterday": the second answer uses `compare_periods` for the same sensor (see "Data used"). The first answer after the model has been idle is much slower because Ollama loads it again.
 3. "Show the temperature trend for the last 24 hours": a chart appears; **Show table** lists the numbers.
 4. "Turn the PIR LED off in the kitchen": a confirmation card appears; nothing is sent until you confirm. Asking to turn the gas LED off is refused.
 5. **Reports → Generate report**, open it, **Download PDF**.
@@ -463,7 +459,7 @@ Answers render as Markdown with `[S1]` citation badges, charts (average line wit
 
 ### Limitations
 
-- A language model can still phrase things wrongly or omit facts. The checks catch numbers absent from the sources and invalid citations; they cannot prove an answer is true. Model quality was spot-checked with a few live Groq requests, not evaluated systematically.
+- A language model can still phrase things wrongly or omit facts. The checks catch numbers absent from the sources and invalid citations; they cannot prove an answer is true. Model quality was spot-checked with a few live requests (Groq earlier, local `qwen3.5:4b` now), not evaluated systematically. A small local model can mislabel values: in testing before a prompt rule was added it presented the raw MQ-2 value as a CO2 level, and the rule cannot guarantee it never happens again.
 - The planner is rule-based English; unusual phrasing falls back to the model's own tool calls (or, without a model, to retrieval only).
 - Streaming sends progress and then the whole checked answer; tokens are not streamed (an unchecked partial answer is never shown).
 - Minimum/maximum times are reported to the 15-minute window, not the exact second. Daily buckets follow the user's zone exactly for whole- and half-hour offsets.
