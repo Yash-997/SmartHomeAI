@@ -36,6 +36,9 @@ backups/
 # Graphify 
 graphify-out/
 
+#dataset
+datasets/
+
 # Documentation
 documentation/
 # Claude Code
