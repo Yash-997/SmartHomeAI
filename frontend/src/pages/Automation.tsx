@@ -61,7 +61,7 @@ function RuleCard({ rule, devices, onEdit, onChanged }: { rule: Rule; devices: D
         <button type="button" role="switch" aria-checked={rule.enabled} aria-label={`${rule.name} enabled`} disabled={busy}
           onClick={() => run(() => api.setRuleEnabled(rule.id, !rule.enabled))}
           className={`relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-60 ${rule.enabled ? 'bg-indigo-400' : 'bg-slate-600'}`}>
-          <span aria-hidden="true" className={`absolute top-0.5 h-5 w-5 rounded-full shadow transition-all ${rule.enabled ? 'left-[22px] bg-slate-950' : 'left-0.5 bg-white'}`} />
+          <span aria-hidden="true" className={`absolute top-0.5 h-5 w-5 rounded-full shadow transition-all ${rule.enabled ? 'left-[22px] bg-knob' : 'left-0.5 bg-knob'}`} />
         </button>
       </div>
 
@@ -99,7 +99,7 @@ function RuleCard({ rule, devices, onEdit, onChanged }: { rule: Rule; devices: D
         <div role="alertdialog" aria-label={`Delete ${rule.name}`} className="mt-4 rounded-xl border border-red-400/30 bg-red-950/40 p-3 text-sm">
           <p>Delete <strong>{rule.name}</strong> and its history? This cannot be undone.</p>
           <div className="mt-3 flex gap-2">
-            <button type="button" disabled={busy} onClick={() => run(() => api.deleteRule(rule.id))} className="rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-300 disabled:opacity-60">Yes, delete</button>
+            <button type="button" disabled={busy} onClick={() => run(() => api.deleteRule(rule.id))} className="rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white hover:brightness-90 disabled:opacity-60">Yes, delete</button>
             <button type="button" onClick={() => setConfirming(false)} className="btn-secondary rounded-lg px-3 py-1.5">Keep</button>
           </div>
         </div>
@@ -168,7 +168,7 @@ export default function Automation() {
         {ready && ready.devices.length > 0 && ready.rules.length === 0 && (
           <section className="card overflow-hidden p-6 sm:p-10" aria-labelledby="empty-rules">
             <div className="mx-auto max-w-xl text-center">
-              <span aria-hidden="true" className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-400/15 text-indigo-400"><BoltIcon width={28} height={28} /></span>
+              <span aria-hidden="true" className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-indigo-400/15 text-accent"><BoltIcon width={28} height={28} /></span>
               <h2 id="empty-rules" className="mt-4 text-xl font-semibold">Let your home act on its own</h2>
               <p className="mt-2 text-sm text-slate-400">A rule watches a sensor or the clock and sets an output for you. Pick a starting point below or build one from scratch.</p>
               <button type="button" onClick={() => startNew()} className="btn-primary mt-5 inline-flex items-center gap-2 rounded-lg px-5 py-2.5 text-sm"><PlusIcon width={16} height={16} />Create your first rule</button>

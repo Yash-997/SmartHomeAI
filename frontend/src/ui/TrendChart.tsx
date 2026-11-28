@@ -83,7 +83,7 @@ export default function TrendChart({ points, label, unit, decimals = 1, height =
           <span>{fmt(mid)}</span>
           <span>{fmt(min)}</span>
         </div>
-        <div className="relative min-w-0 flex-1 touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-indigo-400/60" style={{ height }} tabIndex={0}
+        <div className="relative min-w-0 flex-1 touch-pan-y outline-none focus-visible:ring-2 focus-visible:ring-accent/60" style={{ height }} tabIndex={0}
           onPointerMove={(e) => {
             const r = e.currentTarget.getBoundingClientRect()
             setHover(nearest(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))))
@@ -98,8 +98,8 @@ export default function TrendChart({ points, label, unit, decimals = 1, height =
           <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={summary} className="h-full w-full overflow-visible">
             <defs>
               <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-indigo-400)" stopOpacity="0.22" />
-                <stop offset="100%" stopColor="var(--color-indigo-400)" stopOpacity="0" />
+                <stop offset="0%" stopColor="var(--color-chart)" stopOpacity="0.22" />
+                <stop offset="100%" stopColor="var(--color-chart)" stopOpacity="0" />
               </linearGradient>
               {/*
                 The draw-in animation reveals line and area together with a clip that grows from left to right. (A
@@ -116,15 +116,15 @@ export default function TrendChart({ points, label, unit, decimals = 1, height =
             ))}
             <g clipPath={`url(#${cid})`}>
               {area && <path d={area} fill={`url(#${gid})`} />}
-              <path d={line} fill="none" stroke="var(--color-indigo-400)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
+              <path d={line} fill="none" stroke="var(--color-chart)" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" />
             </g>
           </svg>
           {singles.map((p) => (
-            <span key={p.t} aria-hidden="true" className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-400" style={{ left: pctX(p), top: pctY(p) }} />
+            <span key={p.t} aria-hidden="true" className="absolute h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-chart" style={{ left: pctX(p), top: pctY(p) }} />
           ))}
           <span
             aria-hidden="true"
-            className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-800 bg-indigo-400"
+            className="absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-slate-800 bg-chart"
             style={{ left: pctX(last), top: pctY(last) }}
           />
           {h && (

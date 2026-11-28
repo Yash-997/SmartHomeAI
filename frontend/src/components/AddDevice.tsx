@@ -22,10 +22,10 @@ function CountdownRing({ left, total }: { left: number; total: number }) {
   const r = 26
   const c = 2 * Math.PI * r
   const frac = total > 0 ? left / total : 0
-  const tone = left <= 60 ? '#D9535D' : left <= 180 ? '#D99A35' : '#713B50'
+  const tone = left <= 60 ? 'var(--color-red-500)' : left <= 180 ? 'var(--color-amber-500)' : 'var(--color-chart)'
   return (
     <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" className="-rotate-90">
-      <circle cx="32" cy="32" r={r} fill="none" stroke="#F2E9ED" strokeWidth="4" />
+      <circle cx="32" cy="32" r={r} fill="none" stroke="var(--color-slate-700)" strokeWidth="4" />
       <circle cx="32" cy="32" r={r} fill="none" stroke={tone} strokeWidth="4" strokeLinecap="round" strokeDasharray={c}
         strokeDashoffset={c * (1 - frac)} style={{ transition: 'stroke-dashoffset 1s linear, stroke 300ms ease' }} />
     </svg>
@@ -116,7 +116,7 @@ export default function AddDevice({ knownIds, onClose, onPaired }: Props) {
 
   return (
     <m.div className="fixed inset-0 z-40 flex items-center justify-center p-4 sm:p-6" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-[#292b35]/35 backdrop-blur-sm" />
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-scrim backdrop-blur-sm" />
       <m.div
         ref={dialogRef}
         role="dialog"
@@ -140,7 +140,7 @@ export default function AddDevice({ knownIds, onClose, onPaired }: Props) {
           {STEPS.map((s, i) => (
             <li key={s} className="flex flex-1 items-center gap-2" aria-current={i === step ? 'step' : undefined}>
               <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold transition-colors duration-300 ${
-                i < step ? 'bg-green-500 text-white' : i === step ? 'bg-indigo-400 text-white' : 'bg-slate-700 text-slate-400'
+                i < step ? 'bg-green-600 text-white' : i === step ? 'bg-indigo-400 text-white' : 'bg-slate-700 text-slate-400'
               }`}>{i < step ? '✓' : i + 1}</span>
               <span className={`text-xs ${i === step ? 'text-slate-100' : 'text-slate-500'}`}>{s}</span>
               {i < STEPS.length - 1 && <span aria-hidden="true" className={`h-px flex-1 transition-colors duration-300 ${i < step ? 'bg-green-500/60' : 'bg-slate-700'}`} />}

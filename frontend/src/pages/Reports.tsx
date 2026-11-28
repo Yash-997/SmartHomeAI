@@ -41,9 +41,9 @@ function ReportPreview({ report, onDelete }: { report: ReportDetail; onDelete: (
             <p className="brand-eyebrow">VÉYRA Report</p>
             <h2 id="report-title" className="font-display mt-1.5 text-3xl font-semibold leading-tight">{report.content.title}</h2>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              <span className="rounded-full border border-slate-700 bg-white/70 px-2.5 py-1 text-slate-200">{report.content.periodLabel}</span>
-              <span className="rounded-full border border-slate-700 bg-white/70 px-2.5 py-1 text-slate-300">{report.content.scope}</span>
-              <span className="rounded-full border border-slate-700 bg-white/70 px-2.5 py-1 text-slate-400">Generated {when(report.createdAt)} · {report.timeZone}</span>
+              <span className="rounded-full border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-slate-200">{report.content.periodLabel}</span>
+              <span className="rounded-full border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-slate-300">{report.content.scope}</span>
+              <span className="rounded-full border border-slate-700 bg-slate-800/70 px-2.5 py-1 text-slate-400">Generated {when(report.createdAt)} · {report.timeZone}</span>
             </div>
           </div>
           <div className="flex gap-2">

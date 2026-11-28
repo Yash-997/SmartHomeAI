@@ -373,7 +373,7 @@ export default function Assistant() {
             <div className="flex items-center justify-between gap-2 border-b border-slate-700/60 pb-3">
               <p className="flex min-w-0 items-start gap-2 text-sm font-medium text-slate-300"
                 title={active ? (conversations?.find((c) => c.id === active)?.title ?? 'Conversation') : 'New conversation'}>
-                <ChatIcon aria-hidden="true" width={16} height={16} className="mt-0.5 shrink-0 text-indigo-400" />
+                <ChatIcon aria-hidden="true" width={16} height={16} className="mt-0.5 shrink-0 text-accent" />
                 <span className="line-clamp-2 break-words">{active ? (conversations?.find((c) => c.id === active)?.title ?? 'Conversation') : 'New conversation'}</span>
               </p>
               <button type="button" onClick={() => select(null)} className="btn-secondary inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs">
@@ -392,7 +392,7 @@ export default function Assistant() {
                       <li key={ex}>
                         <button type="button" onClick={() => void submit(ex)}
                           className="flex h-full w-full items-start gap-3 rounded-2xl bg-slate-900/60 p-4 text-left text-sm text-slate-200 transition hover:-translate-y-0.5 hover:bg-slate-700">
-                          <ChatIcon aria-hidden="true" width={18} height={18} className="mt-0.5 shrink-0 text-indigo-400" />
+                          <ChatIcon aria-hidden="true" width={18} height={18} className="mt-0.5 shrink-0 text-accent" />
                           <span>{ex}</span>
                         </button>
                       </li>

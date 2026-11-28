@@ -40,7 +40,7 @@ export default function SecurityOverview() {
     <section className="card p-5" aria-labelledby="security-overview-heading">
       <div className="flex items-center justify-between gap-3">
         <h2 id="security-overview-heading" className="font-semibold">Security</h2>
-        <Link to="/security" className="inline-flex items-center gap-1 text-sm text-indigo-400 hover:text-indigo-300">Manage <ChevronRightIcon width={14} height={14} /></Link>
+        <Link to="/security" className="inline-flex items-center gap-1 text-sm text-accent hover:text-accent-hover">Manage <ChevronRightIcon width={14} height={14} /></Link>
       </div>
 
       {!s && !settings.error && <PanelSkeleton lines={2} />}
@@ -74,7 +74,7 @@ export default function SecurityOverview() {
                     <p className="mt-0.5 text-xs text-slate-400">{relativeTime(e.createdAt)}</p>
                   </li>
                 ))}
-                {alerts.length > 3 && <li className="text-xs text-slate-400">and {alerts.length - 3} more in <Link to="/security" className="text-indigo-400 hover:underline">Security</Link></li>}
+                {alerts.length > 3 && <li className="text-xs text-slate-400">and {alerts.length - 3} more in <Link to="/security" className="text-accent hover:underline">Security</Link></li>}
               </ul>
             )}
           </div>

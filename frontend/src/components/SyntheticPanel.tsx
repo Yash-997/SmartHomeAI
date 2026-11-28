@@ -26,7 +26,7 @@ function describeFailure(e: unknown, fallback: string): string {
 }
 
 function SyntheticBadge() {
-  return <span className="rounded bg-indigo-900 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-indigo-600 ring-1 ring-inset ring-line">SYNTHETIC</span>
+  return <span className="rounded bg-indigo-900 px-1.5 py-0.5 text-[11px] font-semibold tracking-wide text-accent ring-1 ring-inset ring-line">SYNTHETIC</span>
 }
 
 /**
@@ -86,7 +86,7 @@ export default function SyntheticPanel({ deviceId }: { deviceId: string }) {
         <h3 id="synthetic-heading" className="font-semibold">Anomaly detector benchmark (separate synthetic data)</h3>
         <SyntheticBadge />
       </div>
-      <p className="mt-2 rounded bg-indigo-900 p-2 text-xs text-indigo-600 ring-1 ring-inset ring-line" role="note">
+      <p className="mt-2 rounded bg-indigo-900 p-2 text-xs text-accent ring-1 ring-inset ring-line" role="note">
         {s?.notice ?? 'Generated data, used only to exercise the ML pipeline. It is not your home\'s history and nothing here describes your routine.'}
       </p>
 
@@ -172,7 +172,7 @@ export default function SyntheticPanel({ deviceId }: { deviceId: string }) {
                   <p className="text-xs text-slate-400">Synthetic forecast, next 24 hours ({shownForecast.timeZone}): chance of motion in the <em>simulated</em> household</p>
                   <div className="mt-1 flex h-16 items-end gap-0.5" role="img" aria-label="Synthetic model forecast for the next 24 hours">
                     {shownForecast.points.map((p) => (
-                      <div key={p.at} className={`flex-1 rounded-t-sm ${p.probability >= 0.5 ? 'bg-indigo-600' : p.probability >= 0.2 ? 'bg-indigo-500' : 'bg-indigo-700'} hover:bg-indigo-200!`} style={{ height: `${Math.max(3, p.probability * 100)}%` }}
+                      <div key={p.at} className={`flex-1 rounded-t-sm ${p.probability >= 0.5 ? 'bg-chart' : p.probability >= 0.2 ? 'bg-chart/70' : 'bg-chart/45'} hover:bg-indigo-200!`} style={{ height: `${Math.max(3, p.probability * 100)}%` }}
                         title={`${p.dayOfWeek} ${String(p.hour).padStart(2, '0')}:00 · ${pct(p.probability)} (synthetic)`} />
                     ))}
                   </div>

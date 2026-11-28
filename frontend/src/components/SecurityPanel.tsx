@@ -47,7 +47,7 @@ function ConfigEditor({ title, value, onSave }: { title: string; value: ModeConf
     <fieldset className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm">
       <legend className="px-1 font-medium text-slate-100">{title}</legend>
       <label className="flex items-center gap-2">
-        <input type="checkbox" className="accent-indigo-400" checked={cfg.motionAlerts} onChange={(e) => setCfg({ ...cfg, motionAlerts: e.target.checked, lightOnMotion: e.target.checked && cfg.lightOnMotion })} />
+        <input type="checkbox" className="accent-accent" checked={cfg.motionAlerts} onChange={(e) => setCfg({ ...cfg, motionAlerts: e.target.checked, lightOnMotion: e.target.checked && cfg.lightOnMotion })} />
         Record motion alerts
       </label>
       <p className="mt-2 text-xs text-slate-400">One alert per motion episode per device; it stays listed until acknowledged.</p>
@@ -59,7 +59,7 @@ function ConfigEditor({ title, value, onSave }: { title: string; value: ModeConf
         s of the previous alert
       </label>
       <label className="mt-2 flex items-center gap-2">
-        <input type="checkbox" className="accent-indigo-400" checked={cfg.lightOnMotion} disabled={!cfg.motionAlerts} onChange={(e) => setCfg({ ...cfg, lightOnMotion: e.target.checked })} />
+        <input type="checkbox" className="accent-accent" checked={cfg.lightOnMotion} disabled={!cfg.motionAlerts} onChange={(e) => setCfg({ ...cfg, lightOnMotion: e.target.checked })} />
         Also ask the PIR LED to switch on, once per episode (the device's own 10 s timer stays in charge)
       </label>
       {dirty && (
@@ -172,7 +172,7 @@ export default function SecurityPanel() {
                       <span className="block font-semibold">{m.label}</span>
                       <span className="block text-xs text-slate-400">{m.hint}</span>
                     </span>
-                    {on && <CheckIcon aria-hidden="true" width={20} height={20} className="shrink-0 text-indigo-400" />}
+                    {on && <CheckIcon aria-hidden="true" width={20} height={20} className="shrink-0 text-accent" />}
                   </button>
                 )
               })}

@@ -3,9 +3,9 @@ import { hhmm, pct, type Simulation } from '../predictive'
 
 const W = 960
 const H = 100
-const ACCENT = '#713b50'
-const MUTED = '#c3a7b2'
-const ACTUAL = '#2f6f73'
+const ACCENT = 'var(--color-chart)'
+const MUTED = 'var(--color-chart-muted)'
+const ACTUAL = 'var(--color-chart-compare)'
 const x = (minute: number) => (minute / 1440) * W
 
 function Frame({ title, legend, label, children }: { title: string; legend: ReactNode; label: string; children: ReactNode }) {

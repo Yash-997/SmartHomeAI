@@ -38,7 +38,7 @@ function DeviceCard({ device, elapsedSeconds, onChanged }: { device: Device; ela
   return (
     <li className="card p-5">
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-700 text-indigo-400"><DevicesIcon /></span>
+        <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-700 text-accent"><DevicesIcon /></span>
         <div className="min-w-0 flex-1">
           {editing ? (
             <form
@@ -86,7 +86,7 @@ function DeviceCard({ device, elapsedSeconds, onChanged }: { device: Device; ela
           </p>
           <div className="mt-3 flex gap-2">
             <button disabled={busy} onClick={() => run(() => api.disownDevice(device.id), () => setConfirming(false))}
-              className="rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-300 disabled:opacity-60">Yes, disown</button>
+              className="rounded-lg bg-red-600 px-3 py-1.5 font-medium text-white hover:brightness-90 disabled:opacity-60">Yes, disown</button>
             <button onClick={() => setConfirming(false)} className="btn-secondary rounded-lg px-3 py-1.5">Keep</button>
           </div>
         </div>

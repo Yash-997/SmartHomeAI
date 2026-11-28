@@ -5,8 +5,17 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/brand/veyra-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#F8F6F4" />
+    <script>
+      // Apply the saved theme before first paint, so a dark-theme refresh never flashes light. See src/ui/themeStore.ts.
+      try {
+        if (localStorage.getItem('veyra-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#17151B')
+        }
+      } catch (e) {}
+    </script>
     <meta name="description" content="VÉYRA - Your Home. Your Intelligence. Intelligent home automation with IoT connectivity, real-time monitoring, predictive analytics and AI assistance." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

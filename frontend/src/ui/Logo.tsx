@@ -29,7 +29,7 @@ type MarkProps = {
 
 export function LogoMark({ size = 32, tile = true, intro = false, color, className }: MarkProps) {
   // White on the burgundy tile; burgundy when drawn straight onto a light surface.
-  const ink = color ?? (tile ? '#fff' : '#713B50')
+  const ink = color ?? (tile ? '#fff' : 'var(--color-brand-ink)')
   const id = useId().replace(/:/g, '')
   const reduce = useReducedMotion()
   const play = intro && !reduce
@@ -68,7 +68,7 @@ export function LogoMark({ size = 32, tile = true, intro = false, color, classNa
   )
 }
 
-export function Wordmark({ height = 16, color = '#713B50', intro = false, className }: { height?: number; color?: string; intro?: boolean; className?: string }) {
+export function Wordmark({ height = 16, color = 'var(--color-brand-ink)', intro = false, className }: { height?: number; color?: string; intro?: boolean; className?: string }) {
   const reduce = useReducedMotion()
   const play = intro && !reduce
   // viewBox covers the accent above the É (y from -9) to the baseline (24).

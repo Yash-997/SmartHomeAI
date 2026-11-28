@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { AnimatePresence, m } from 'motion/react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Logo, { LogoMark, Wordmark } from '../ui/Logo'
+import ThemeToggle from '../ui/ThemeToggle'
 
 const YEAR = new Date().getFullYear()
 
@@ -42,6 +43,8 @@ export default function AuthLayout() {
         <div className="grid-lines absolute inset-0" />
       </div>
 
+      <ThemeToggle className="!absolute right-4 top-4 z-10" />
+
       {/* Brand panel (desktop) */}
       <m.section
         aria-label="About VÉYRA"
@@ -63,7 +66,7 @@ export default function AuthLayout() {
           >
             Your Home.
             <br />
-            <span className="bg-linear-to-r from-indigo-400 via-indigo-300 to-indigo-700 bg-clip-text text-transparent">Your Intelligence.</span>
+            <span className="bg-linear-to-r from-accent via-accent-hover to-accent bg-clip-text text-transparent">Your Intelligence.</span>
           </m.h2>
           <m.p className="mt-5 text-[15px] leading-relaxed text-slate-400" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8, duration: 0.6 }}>
             VÉYRA brings IoT connectivity, real-time monitoring, predictive analytics, anomaly detection and AI assistance
