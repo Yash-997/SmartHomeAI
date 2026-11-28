@@ -49,6 +49,7 @@ import com.smarthome.assistant.AssistantExceptions.SuggestionNotFoundException;
 import com.smarthome.assistant.AssistantExceptions.SuggestionNotPendingException;
 import com.smarthome.assistant.LlmClient.Message;
 import com.smarthome.assistant.LlmClient.ToolCall;
+import com.smarthome.assistant.LlmClient.ToolSpec;
 import com.smarthome.assistant.LlmClient.Turn;
 import com.smarthome.assistant.PromptBuilder.Prompt;
 import com.smarthome.assistant.PromptBuilder.Source;
@@ -104,8 +105,14 @@ public class AssistantService {
 	static final int MAX_TOOL_ROUNDS = 3;
 	static final int MAX_TOOL_CALLS = 6;
 	static final int MAX_VISUALS = 6;
+	private static final String CREATE_REPORT = "create_report";
 	/** After this long in the tool loop no further tool round starts (nginx in front of the API times out at 120 s). */
 	static final long TOOL_BUDGET_NANOS = 45_000_000_000L;
+	/**
+	 * Counted from the start of a chat request, so retrieval and database time use it up too: no model call runs past it. It
+	 * ends before {@code AssistantController.RESPONSE_LIMIT_MS}, which leaves time to store the answer built from the data.
+	 */
+	static final long ANSWER_DEADLINE_NANOS = 100_000_000_000L;
 
 	/** Progress of one answer, for streaming. Stages: "planning", "querying", "searching", "thinking", "tool", "checking". */
 	@FunctionalInterface
@@ -167,6 +174,7 @@ public class AssistantService {
 	}
 
 	public ChatResponse chat(UUID ownerId, UUID conversationId, String rawMessage, String timeZone, Progress progress) {
+		long deadline = System.nanoTime() + ANSWER_DEADLINE_NANOS;
 		int max = props.chat().maxMessageChars();
 		if (rawMessage == null || rawMessage.isBlank()) {
 			throw new InvalidChatRequestException("message", "Type a question first");
@@ -195,7 +203,7 @@ public class AssistantService {
 			throw unavailable(e);
 		}
 
-		Answer a = answer(ownerId, question, history, focus, zone, progress);
+		Answer a = answer(ownerId, question, history, focus, zone, progress, deadline);
 
 		UUID assistantId = UUID.randomUUID();
 		List<SuggestionDto> created = new ArrayList<>();
@@ -234,7 +242,7 @@ public class AssistantService {
 		}
 	}
 
-	private Answer answer(UUID ownerId, String question, List<Message> history, Focus focus, ZoneId zone, Progress progress) {
+	private Answer answer(UUID ownerId, String question, List<Message> history, Focus focus, ZoneId zone, Progress progress, long deadline) {
 		Instant now = clock.instant();
 		Map<UUID, String> names;
 		String safety;
@@ -313,7 +321,7 @@ public class AssistantService {
 		StringBuilder sourceText = new StringBuilder(prompt.contextText());
 		String reply;
 		try {
-			reply = converse(prompt, ctx, g, sources, sourceText, ownerId, now, progress);
+			reply = converse(llm.withDeadline(deadline), prompt, ctx, g, sources, sourceText, ownerId, now, progress);
 		} catch (LlmUnavailableException e) {
 			String text = (anyData ? dataAnswer(g, sources, "The AI model could not answer (" + e.getMessage().strip() + "). Here is what your database shows:")
 					: "The AI model could not answer: " + e.getMessage() + " Here are the most relevant records I found.");
@@ -355,12 +363,15 @@ public class AssistantService {
 	 * all); each call is validated and executed by the registry and its result is added as a new numbered source. If the
 	 * provider rejects tool use, the question is answered once more without tools from the data already gathered.
 	 */
-	private String converse(Prompt prompt, ToolContext ctx, Gathered g, List<Source> sources, StringBuilder sourceText, UUID ownerId, Instant now,
-			Progress progress) throws LlmUnavailableException {
-		if (!llm.supportsTools()) {
-			return llm.complete(prompt.system(), prompt.messages());
+	private String converse(LlmClient model, Prompt prompt, ToolContext ctx, Gathered g, List<Source> sources, StringBuilder sourceText, UUID ownerId,
+			Instant now, Progress progress) throws LlmUnavailableException {
+		if (!model.supportsTools()) {
+			return model.complete(prompt.system(), prompt.messages());
 		}
 		List<Message> msgs = new ArrayList<>(prompt.messages());
+		// A report is stored: when the planner has already created one for this request, the model must not create another.
+		boolean reportCreated = g.results.stream().anyMatch(r -> r.ok() && CREATE_REPORT.equals(r.tool()));
+		List<ToolSpec> offered = reportCreated ? tools.specs().stream().filter(s -> !CREATE_REPORT.equals(s.name())).toList() : tools.specs();
 		int calls = 0;
 		long started = System.nanoTime();
 		for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
@@ -369,12 +380,12 @@ public class AssistantService {
 			}
 			Turn t;
 			try {
-				t = llm.completeWithTools(prompt.system(), msgs, calls >= MAX_TOOL_CALLS ? List.of() : tools.specs());
+				t = model.completeWithTools(prompt.system(), msgs, calls >= MAX_TOOL_CALLS ? List.of() : offered);
 			} catch (LlmUnavailableException e) {
 				if (e.reason() == LlmUnavailableException.Reason.BAD_RESPONSE) {
-					// e.g. Groq's 400 "tool_use_failed": answer once more without tools from the data gathered before the model ran
+					// an unusable reply or a refused request: answer once more without tools from the data gathered before the model ran
 					log.info("The model's tool request failed ({}); answering without tools", e.reason());
-					return llm.complete(prompt.system(), prompt.messages());
+					return model.complete(prompt.system(), prompt.messages());
 				}
 				throw e;
 			}
@@ -390,7 +401,10 @@ public class AssistantService {
 				calls++;
 				String id = c.id() == null || c.id().isBlank() ? "call_" + calls : Text.oneLine(c.id(), 64);
 				progress.update("tool", label(c.name()));
-				ToolResult r = tools.call(ctx, c.name(), c.arguments());
+				// A model can name a tool it was not offered, so the withheld one is also not run.
+				ToolResult r = reportCreated && CREATE_REPORT.equals(c.name())
+						? new ToolResult(CREATE_REPORT, "{}", false, null, "A report was already created for this request. Do not create another one.")
+						: tools.call(ctx, c.name(), c.arguments());
 				Hit h = record(g, r, ownerId, now);
 				String ref = null;
 				if (h != null) {
@@ -406,7 +420,7 @@ public class AssistantService {
 			msgs.addAll(results);
 		}
 		// Out of rounds: ask for the answer from what is there.
-		Turn last = llm.completeWithTools(prompt.system(), msgs, List.of());
+		Turn last = model.completeWithTools(prompt.system(), msgs, List.of());
 		if (last.text() == null || last.text().isBlank()) {
 			throw new LlmUnavailableException(LlmUnavailableException.Reason.BAD_RESPONSE, "The language model returned an empty answer.");
 		}

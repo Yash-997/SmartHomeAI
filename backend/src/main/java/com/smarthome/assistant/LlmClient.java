@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A chat language model. Implementations call an external HTTP API; none of them can act on devices, rules or the
+ * A chat language model. Implementations call a model's HTTP API; none of them can act on devices, rules or the
  * database. Every failure surfaces as {@link LlmUnavailableException} with a message that is safe to show to a user
  * (it never contains keys, URLs or response bodies).
  */
@@ -61,7 +61,7 @@ public interface LlmClient {
 	/** False when no provider, key or model is set up: the assistant then answers with references only. */
 	boolean configured();
 
-	/** "none", "gemini", "groq", "openai" or "anthropic". */
+	/** "none" or "ollama". */
 	String provider();
 
 	/** Model name in use, or empty when not configured. */
@@ -69,6 +69,14 @@ public interface LlmClient {
 
 	/** A plain-words reason shown when {@link #configured()} is false. */
 	String notConfiguredReason();
+
+	/**
+	 * This client, limited so that no call runs past {@code deadlineNanos} ({@link System#nanoTime()} time): one answer may
+	 * need several calls and they share this deadline. Clients without such a limit return themselves.
+	 */
+	default LlmClient withDeadline(long deadlineNanos) {
+		return this;
+	}
 
 	/** @param messages alternating user/assistant turns ending with a user turn */
 	String complete(String system, List<Message> messages) throws LlmUnavailableException;

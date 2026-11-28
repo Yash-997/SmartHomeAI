@@ -1,7 +1,6 @@
 package com.smarthome.assistant;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
@@ -10,61 +9,31 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Keys are read from the environment and are never logged or returned by any endpoint.
  */
 @ConfigurationProperties(prefix = "app.assistant")
-public record AssistantProperties(@DefaultValue Llm llm, @DefaultValue Embedding embedding, @DefaultValue Rag rag, @DefaultValue Chat chat) {
+public record AssistantProperties(@DefaultValue Llm llm, @DefaultValue Ollama ollama, @DefaultValue Embedding embedding, @DefaultValue Rag rag,
+		@DefaultValue Chat chat) {
+
+	/** The local Ollama server that writes the answers ({@code LLM_PROVIDER=ollama}). */
+	public record Ollama(
+			@DefaultValue("http://localhost:11434") String baseUrl,
+			/** The tag shown by {@code ollama list}. Blank = not configured. */
+			@DefaultValue("") String model,
+			/** The most one model call may take, in milliseconds. One whole answer has its own, shorter-or-equal deadline. */
+			@DefaultValue("120000") int timeoutMs,
+			/** Context window in tokens, sent with every request (Ollama's own default is too small for these prompts). */
+			@DefaultValue("16384") int numCtx) {
+	}
 
 	/**
-	 * The language model(s). {@code primaryProvider} (blank = {@code provider}) is asked first; on a recoverable failure
-	 * (429, 5xx, timeout, network) one attempt goes to {@code fallbackProvider}. {@code baseUrl}/{@code apiKey}/{@code model}
-	 * are for the openai and anthropic providers; gemini and groq have their own sections.
+	 * Which language model answers, and how long and how random its replies are. {@code baseUrl} and {@code apiKey} are not
+	 * used for chat: they are only the defaults of the optional HTTP embedding client.
 	 */
 	public record Llm(
-			/** none, gemini, groq, openai (any OpenAI-compatible server: OpenAI, Ollama, LM Studio, OpenRouter...) or anthropic. */
+			/** ollama or none. */
 			@DefaultValue("none") String provider,
-			/** Blank = the provider's usual address. For Ollama: http://localhost:11434/v1 */
 			@DefaultValue("") String baseUrl,
 			@DefaultValue("") String apiKey,
-			@DefaultValue("") String model,
-			@DefaultValue("30") int timeoutSeconds,
 			@DefaultValue("700") int maxOutputTokens,
-			@DefaultValue("0.2") double temperature,
-			/** Blank = {@code provider}. */
-			@DefaultValue("") String primaryProvider,
-			/** none (default) or another provider name; ignored when it equals the primary. */
-			@DefaultValue("none") String fallbackProvider,
-			/** After a recoverable primary failure, requests go straight to the fallback for this long. 0 = always try the primary. */
-			@DefaultValue("60") int failoverCooldownSeconds,
-			@DefaultValue Gemini gemini,
-			@DefaultValue Groq groq) {
-
-		@ConstructorBinding
-		public Llm {
-		}
-
-		/** The single-provider form (openai/anthropic/groq through {@link HttpLlmClient}); no fallback. */
-		public Llm(String provider, String baseUrl, String apiKey, String model, int timeoutSeconds, int maxOutputTokens, double temperature) {
-			this(provider, baseUrl, apiKey, model, timeoutSeconds, maxOutputTokens, temperature, "", "none", 60,
-					new Gemini("", "gemini-3-flash-preview", "", 2048, "low"), new Groq("", "openai/gpt-oss-120b", ""));
-		}
-	}
-
-	/** Google Gemini (generateContent API). */
-	public record Gemini(
-			@DefaultValue("") String apiKey,
-			@DefaultValue("gemini-3-flash-preview") String model,
-			/** Blank = https://generativelanguage.googleapis.com/v1beta */
-			@DefaultValue("") String baseUrl,
-			/** Thinking models count reasoning tokens against this limit, so it is higher than the plain-text one. */
-			@DefaultValue("2048") int maxOutputTokens,
-			/** Gemini 3 thinking level (minimal, low, medium, high); blank = the model's default. Ignored for older models. */
-			@DefaultValue("low") String thinkingLevel) {
-	}
-
-	/** Groq (OpenAI-compatible chat completions). */
-	public record Groq(
-			@DefaultValue("") String apiKey,
-			@DefaultValue("openai/gpt-oss-120b") String model,
-			/** Blank = https://api.groq.com/openai/v1 */
-			@DefaultValue("") String baseUrl) {
+			@DefaultValue("0.2") double temperature) {
 	}
 
 	public record Embedding(
