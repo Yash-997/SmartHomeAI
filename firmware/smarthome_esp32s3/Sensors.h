@@ -27,7 +27,6 @@ struct Snapshot {
   uint32_t pirLedHoldLeftMs = 0;  // Auto mode: time left on the PIR LED's hold timer (0 = off)
   bool gasValid = false;      // a real, recent, post-warm-up MQ-2 sample exists (otherwise nothing is published)
   int gasRaw = 0;             // raw 12-bit ADC counts (0-4095). NOT ppm.
-  bool gasHaveSample = false; // at least one MQ-2 sample since boot (warm-up included)
   bool gasWarning = false;    // local safety logic's verdict; remote commands cannot change it
   bool gasWarmingUp = true;
   bool gasStuckZero = false; // reading pinned at 0 after warm-up: AO not reaching the ADC (wiring fault)

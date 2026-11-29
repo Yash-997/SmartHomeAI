@@ -137,14 +137,12 @@ static void logMatchingAccessPoints() {
   }
   String wanted = WIFI_SSID;
   wanted.trim();
-  wanted.toLowerCase();
   int matches = 0;
   for (int i = 0; i < n; i++) {
     const String ssid = WiFi.SSID(i);
     String folded = ssid;
     folded.trim();
-    folded.toLowerCase();
-    if (ssid != WIFI_SSID && folded != wanted) continue;
+    if (ssid != WIFI_SSID && !folded.equalsIgnoreCase(wanted)) continue;
     const wifi_auth_mode_t auth = WiFi.encryptionType(i);
     if (ssid == WIFI_SSID) matches++;
     Serial.printf("[net]   %s \"%s\" BSSID %s  ch %ld  RSSI %ld dBm  %s%s\n", ssid == WIFI_SSID ? "match" : "NEAR-MISS (case/space differs)",
@@ -314,101 +312,6 @@ static bool pairWithCode(const char* code8) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Serial console. Local only (USB cable): pair, status, reset. These are not remote commands.
-// ---------------------------------------------------------------------------------------------------------------------
-static void printStatus() {
-  Serial.printf("[status] deviceId=%s\n", deviceId);
-  Serial.printf("[status] paired=%s  wifi=%s  mqtt=%s  time=%s\n", credential.length() ? "yes" : "NO",
-                wifiUp() ? "up" : "down", mqtt.connected() ? "connected" : "disconnected", timeIsSet() ? "synced" : "not set");
-  Snapshot s = sensorsSnapshot();
-  Serial.printf("[status] temp=%s hum=%s gasRaw=%s%s%s gasWarning=%d (MQ-2 on GPIO%u, %s)\n",
-                s.tempValid ? String(s.temperatureC, 1).c_str() : "n/a", s.humValid ? String(s.humidityPct, 1).c_str() : "n/a",
-                s.gasValid ? String(s.gasRaw).c_str() : "n/a", s.gasWarmingUp ? " (warming up)" : "",
-                s.gasStuckZero ? " (STUCK AT 0: check AO wiring)" : "", s.gasWarning, (unsigned)PIN_MQ2,
-                "ADC1, read continuously");
-  Serial.printf("[status] DHT22 reads ok=%lu failed=%lu last=%s\n", (unsigned long)s.dhtOk, (unsigned long)s.dhtFail,
-                dhtResultName(s.dhtLast));
-  Serial.printf("[status] motion=%d pirPin=%s%s%s\n", s.motionNow, s.pirRaw ? "HIGH" : "LOW",
-                s.pirWarmingUp ? " (PIR warming up)" : "", s.pirStuckHigh ? " (PIR output stuck HIGH)" : "");
-}
-
-static void printOutputs() {
-  Snapshot s = sensorsSnapshot();
-  Serial.printf("[status] pirLed=%s(%s) gasLed=%s(%s) lastCommand=%s\n", s.pirLedOn ? "on" : "off", ledModeName(s.pirMode),
-                s.gasLedOn ? "on" : "off", ledModeName(s.gasMode), lastCommandId[0] ? lastCommandId : "none");
-}
-
-static void printHelp() {
-  Serial.println("Commands (type then press Enter):");
-  Serial.println("  <pairing code>   e.g. ABCD-2345 : pair this device (code from the web app: Devices > Add device)");
-  Serial.println("  status           show state");
-  Serial.println("  reset            forget the stored credential (use after you disowned the device)");
-  Serial.println("  gas              60 s of REAL MQ-2 readings, 4 per second");
-  Serial.println("  ledtest          SIMULATED high then low gas reading: the red LED must turn on, then off");
-  Serial.println("  pir              10 min log of the PIR pin (type again to stop)");
-#if PIR_DEBUG_ENABLED
-  Serial.println("  pirdebug         turn the once-a-second [PIR DEBUG] line on/off");
-#endif
-}
-
-static void runGasTest();
-static void runLedTest();
-static void togglePirTest();
-#if PIR_DEBUG_ENABLED
-static void togglePirDebug();
-#endif
-
-static void handleLine(String line) {
-  line.trim();
-  if (line.isEmpty()) return;
-  String lower = line;
-  lower.toLowerCase();
-
-  if (lower == "status") { printStatus(); printOutputs(); return; }
-  if (lower == "help" || lower == "?") { printHelp(); return; }
-  if (lower == "gas") { runGasTest(); return; }
-  if (lower == "ledtest") { runLedTest(); return; }
-  if (lower == "pir") { togglePirTest(); return; }
-#if PIR_DEBUG_ENABLED
-  if (lower == "pirdebug") { togglePirDebug(); return; }
-#endif
-  if (lower == "reset") {
-    prefs.remove("cred");
-    credential = "";
-    authFailures = 0;
-    mqtt.disconnect();
-    note("Credential erased. Generate a new pairing code and enter it here.");
-    return;
-  }
-
-  // Anything else is treated as a pairing code (optionally prefixed with "pair ").
-  if (lower.startsWith("pair ")) line = line.substring(5);
-  char code[16];
-  if (!normalizePairingCode(line.c_str(), code)) {
-    Serial.println("[pair] That doesn't look like a pairing code (8 letters/digits). Type 'help' for commands.");
-    return;
-  }
-  if (credential.length()) {
-    Serial.println("[pair] This device already has a credential. Type 'reset' first if you want to pair again.");
-    return;
-  }
-  pairWithCode(code);
-}
-
-static void pollSerial() {
-  static String buf;
-  while (Serial.available()) {
-    char c = (char)Serial.read();
-    if (c == '\n' || c == '\r') {
-      handleLine(buf);
-      buf = "";
-    } else if (buf.length() < 64) {
-      buf += c;
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
 // Remote commands (LED outputs only)
 //   subscribe : home/devices/<id>/commands   {"id","action","value","expiresAt"}
 //   reply     : home/devices/<id>/acks       {"id","status","detail"}
@@ -526,11 +429,10 @@ static void connectMqtt() {
   int rc = mqtt.state();
   uint32_t wait = mqttBackoff.nextDelay(esp_random());
   // 4 = bad credentials, 5 = not authorised: the broker doesn't (or no longer) know this credential.
-  if (rc == MQTT_CONNECT_BAD_CREDENTIALS || rc == MQTT_CONNECT_UNAUTHORIZED) {
-    if (++authFailures >= MQTT_AUTH_FAILS_BEFORE_HINT) {
-      note("MQTT rejected our credential repeatedly. The device was probably disowned in the web app, or the broker was reset.");
-      note("Type 'reset', generate a new pairing code in the web app and enter it here.");
-    }
+  if ((rc == MQTT_CONNECT_BAD_CREDENTIALS || rc == MQTT_CONNECT_UNAUTHORIZED) &&
+      ++authFailures >= MQTT_AUTH_FAILS_BEFORE_HINT) {
+    note("MQTT rejected our credential repeatedly. The device was probably disowned in the web app, or the broker was reset.");
+    note("Type 'reset', generate a new pairing code in the web app and enter it here.");
   }
   Serial.printf("[net] MQTT connect failed (rc=%d); retrying in %lu ms\n", rc, (unsigned long)wait);
   if (rc == MQTT_CONNECT_FAILED) {
@@ -579,7 +481,7 @@ static void publishTelemetry() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The task
+// Sensor fault hints
 // ---------------------------------------------------------------------------------------------------------------------
 /** Console-only fault hints (once a minute / once per stuck period). Work with no network. */
 static void warnIfSensorStuck() {
@@ -641,12 +543,11 @@ static void runLedTest() {
   vTaskDelay(pdMS_TO_TICKS(50));
   const uint32_t t0 = millis();
   uint32_t lastPrint = 0;
-  bool litWhileHigh = false, litAtEnd = false;
+  bool litWhileHigh = false;
   while (sensorsSnapshot().gasLedTest || millis() - t0 < 200) {
     const Snapshot s = sensorsSnapshot();
     const uint32_t el = millis() - t0;
     if (el < LEDTEST_HIGH_MS && s.gasLedOn) litWhileHigh = true;
-    litAtEnd = s.gasLedOn;
     if (el - lastPrint >= 500 || lastPrint == 0) {
       lastPrint = el ? el : 1;
       Serial.printf("[ledtest] %4.1fs SIMULATED gas=%d warning=%s redLED=%s\n", el / 1000.0, s.gasSimRaw,
@@ -657,7 +558,7 @@ static void runLedTest() {
     vTaskDelay(pdMS_TO_TICKS(20));
   }
   const Snapshot end = sensorsSnapshot();
-  litAtEnd = end.gasLedOn;
+  const bool litAtEnd = end.gasLedOn;
   Serial.printf("[ledtest] %s: LED %s during the high phase, %s afterwards.%s\n", litWhileHigh && !litAtEnd ? "PASS" : "FAIL",
                 litWhileHigh ? "lit" : "did NOT light", litAtEnd ? "still ON" : "off",
                 end.gasMode == LedMode::On ? " (note: gas LED is forced ON from the dashboard; set it to Auto)" : "");
@@ -763,6 +664,94 @@ static void servicePirTest() {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// Serial console. Local only (USB cable): pair, status, reset. These are not remote commands.
+// ---------------------------------------------------------------------------------------------------------------------
+static void printStatus() {
+  Serial.printf("[status] deviceId=%s\n", deviceId);
+  Serial.printf("[status] paired=%s  wifi=%s  mqtt=%s  time=%s\n", credential.length() ? "yes" : "NO",
+                wifiUp() ? "up" : "down", mqtt.connected() ? "connected" : "disconnected", timeIsSet() ? "synced" : "not set");
+  Snapshot s = sensorsSnapshot();
+  Serial.printf("[status] temp=%s hum=%s gasRaw=%s%s%s gasWarning=%d (MQ-2 on GPIO%u, %s)\n",
+                s.tempValid ? String(s.temperatureC, 1).c_str() : "n/a", s.humValid ? String(s.humidityPct, 1).c_str() : "n/a",
+                s.gasValid ? String(s.gasRaw).c_str() : "n/a", s.gasWarmingUp ? " (warming up)" : "",
+                s.gasStuckZero ? " (STUCK AT 0: check AO wiring)" : "", s.gasWarning, (unsigned)PIN_MQ2,
+                "ADC1, read continuously");
+  Serial.printf("[status] DHT22 reads ok=%lu failed=%lu last=%s\n", (unsigned long)s.dhtOk, (unsigned long)s.dhtFail,
+                dhtResultName(s.dhtLast));
+  Serial.printf("[status] motion=%d pirPin=%s%s%s\n", s.motionNow, s.pirRaw ? "HIGH" : "LOW",
+                s.pirWarmingUp ? " (PIR warming up)" : "", s.pirStuckHigh ? " (PIR output stuck HIGH)" : "");
+  s = sensorsSnapshot();
+  Serial.printf("[status] pirLed=%s(%s) gasLed=%s(%s) lastCommand=%s\n", s.pirLedOn ? "on" : "off", ledModeName(s.pirMode),
+                s.gasLedOn ? "on" : "off", ledModeName(s.gasMode), lastCommandId[0] ? lastCommandId : "none");
+}
+
+static void printHelp() {
+  Serial.println("Commands (type then press Enter):");
+  Serial.println("  <pairing code>   e.g. ABCD-2345 : pair this device (code from the web app: Devices > Add device)");
+  Serial.println("  status           show state");
+  Serial.println("  reset            forget the stored credential (use after you disowned the device)");
+  Serial.println("  gas              60 s of REAL MQ-2 readings, 4 per second");
+  Serial.println("  ledtest          SIMULATED high then low gas reading: the red LED must turn on, then off");
+  Serial.println("  pir              10 min log of the PIR pin (type again to stop)");
+#if PIR_DEBUG_ENABLED
+  Serial.println("  pirdebug         turn the once-a-second [PIR DEBUG] line on/off");
+#endif
+}
+
+static void handleLine(String line) {
+  line.trim();
+  if (line.isEmpty()) return;
+  String lower = line;
+  lower.toLowerCase();
+
+  if (lower == "status") { printStatus(); return; }
+  if (lower == "help" || lower == "?") { printHelp(); return; }
+  if (lower == "gas") { runGasTest(); return; }
+  if (lower == "ledtest") { runLedTest(); return; }
+  if (lower == "pir") { togglePirTest(); return; }
+#if PIR_DEBUG_ENABLED
+  if (lower == "pirdebug") { togglePirDebug(); return; }
+#endif
+  if (lower == "reset") {
+    prefs.remove("cred");
+    credential = "";
+    authFailures = 0;
+    mqtt.disconnect();
+    note("Credential erased. Generate a new pairing code and enter it here.");
+    return;
+  }
+
+  // Anything else is treated as a pairing code (optionally prefixed with "pair ").
+  if (lower.startsWith("pair ")) line = line.substring(5);
+  char code[16];
+  if (!normalizePairingCode(line.c_str(), code)) {
+    Serial.println("[pair] That doesn't look like a pairing code (8 letters/digits). Type 'help' for commands.");
+    return;
+  }
+  if (credential.length()) {
+    Serial.println("[pair] This device already has a credential. Type 'reset' first if you want to pair again.");
+    return;
+  }
+  pairWithCode(code);
+}
+
+static void pollSerial() {
+  static String buf;
+  while (Serial.available()) {
+    char c = (char)Serial.read();
+    if (c == '\n' || c == '\r') {
+      handleLine(buf);
+      buf = "";
+    } else if (buf.length() < 64) {
+      buf += c;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The task
+// ---------------------------------------------------------------------------------------------------------------------
 static void networkTask(void*) {
   uint32_t lastReminder = 0;
   bool publishedGasWarning = false;
