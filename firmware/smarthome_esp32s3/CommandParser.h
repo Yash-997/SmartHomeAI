@@ -10,12 +10,14 @@
 
 /** Owns the strings that `fields` points into. Do not copy. */
 struct ParsedCommand {
-  char id[40] = "";
-  char action[24] = "";
-  char value[12] = "";
+  char id[40];
+  char action[24];
+  char value[12];
   CommandFields fields;
 
-  ParsedCommand() = default;
+  ParsedCommand() {
+    id[0] = action[0] = value[0] = '\0';
+  }
   ParsedCommand(const ParsedCommand&) = delete;
   ParsedCommand& operator=(const ParsedCommand&) = delete;
 };
