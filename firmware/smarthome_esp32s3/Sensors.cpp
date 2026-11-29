@@ -22,13 +22,12 @@ static volatile bool ledTestRequested = false;
 
 // Private to sensorsUpdate().
 static uint32_t lastPirMs = 0, lastDhtMs = 0, lastMq2Ms = 0;
-static uint32_t lastGoodTempMs = 0, lastGoodHumMs = 0;
-static bool haveTemp = false, haveHum = false;
+static uint32_t lastGoodDhtMs = 0;
+static bool haveDht = false;          // temperature and humidity always arrive together, in one frame
 static float tempC = 0, humPct = 0;
 static int mq2Ring[MQ2_AVG_SAMPLES];
 static int mq2Count = 0, mq2Next = 0;
 static int gasValue = 0;               // the value the warning logic last saw (published as gasRaw)
-static bool haveGasSample = false;
 static bool haveValidGas = false;      // a post-warm-up sample exists
 static uint32_t lastValidGasMs = 0;
 static uint32_t gasSeq = 0;
@@ -76,12 +75,11 @@ static DhtResult dhtRead(float& t, float& h) {
   int32_t lows[40], highs[40];
   gpio_set_level((gpio_num_t)PIN_DHT22, 0);   // start signal: >= 1 ms LOW (interrupts stay on meanwhile)
   delay(DHT_START_LOW_MS);
-  bool ok;
   portENTER_CRITICAL(&dhtMux);                // only the frame itself (~5 ms) runs with interrupts off
   gpio_set_level((gpio_num_t)PIN_DHT22, 1);   // release; the sensor answers after 20-40 us
-  ok = dhtWhile(1, DHT_PULSE_TIMEOUT_US) >= 0 &&   // our release -> sensor pulls LOW
-       dhtWhile(0, DHT_PULSE_TIMEOUT_US) >= 0 &&   // ~80 us LOW
-       dhtWhile(1, DHT_PULSE_TIMEOUT_US) >= 0;     // ~80 us HIGH
+  bool ok = dhtWhile(1, DHT_PULSE_TIMEOUT_US) >= 0 &&   // our release -> sensor pulls LOW
+            dhtWhile(0, DHT_PULSE_TIMEOUT_US) >= 0 &&   // ~80 us LOW
+            dhtWhile(1, DHT_PULSE_TIMEOUT_US) >= 0;     // ~80 us HIGH
   for (int i = 0; i < 40; i++) {
     lows[i] = ok ? dhtWhile(0, DHT_PULSE_TIMEOUT_US) : -1;
     highs[i] = ok ? dhtWhile(1, DHT_PULSE_TIMEOUT_US) : -1;
@@ -197,11 +195,9 @@ void sensorsUpdate() {
   // --- DHT22: slow sensor, read on its own schedule; a failed read keeps the old value only until it expires ---
   if (now - lastDhtMs >= DHT_INTERVAL_MS) {
     lastDhtMs = now;
-    float t, h;
-    dhtLast = dhtRead(t, h);
+    dhtLast = dhtRead(tempC, humPct);   // the values are only written when the result is Ok
     if (dhtLast == DhtResult::Ok) {
-      tempC = t; haveTemp = true; lastGoodTempMs = now;
-      humPct = h; haveHum = true; lastGoodHumMs = now;
+      haveDht = true; lastGoodDhtMs = now;
       dhtOk++;
     } else {
       dhtFail++;
@@ -236,7 +232,6 @@ void sensorsUpdate() {
     lastMq2Ms = now;
     int sample;
     if (mq2Sample(sample)) {
-      haveGasSample = true;
       mq2Ring[mq2Next] = sample;   // moving average over the last MQ2_AVG_SAMPLES samples (2 s at 250 ms)
       mq2Next = (mq2Next + 1) % MQ2_AVG_SAMPLES;
       if (mq2Count < MQ2_AVG_SAMPLES) mq2Count++;
@@ -264,7 +259,6 @@ void sensorsUpdate() {
   shared.gasBurstMax = burstMax;
   shared.gasLedTest = ledTestOn;
   shared.gasSimRaw = simRaw;
-  shared.gasHaveSample = haveGasSample;
   shared.gasWarmingUp = now < MQ2_WARMUP_MS || !haveValidGas;
   shared.gasWarning = warningLatched;
   shared.gasStuckZero = haveValidGas && now - mq2NonZeroMs >= MQ2_STUCK_ZERO_MS;
@@ -282,12 +276,11 @@ void sensorsUpdate() {
   const bool pirLedPin = (REG_READ(GPIO_OUT_REG) >> PIN_PIR_LED) & 1;   // what the pin is really driven to
 
   // --- Publish validity of the DHT values (expired values become "no reading") and the output state ---
-  const bool tOk = haveTemp && (now - lastGoodTempMs) <= DHT_VALID_MS;
-  const bool hOk = haveHum && (now - lastGoodHumMs) <= DHT_VALID_MS;
+  const bool dhtFresh = haveDht && (now - lastGoodDhtMs) <= DHT_VALID_MS;
   portENTER_CRITICAL(&lock);
-  shared.tempValid = tOk;
+  shared.tempValid = dhtFresh;
   shared.temperatureC = tempC;
-  shared.humValid = hOk;
+  shared.humValid = dhtFresh;
   shared.humidityPct = humPct;
   shared.pirMode = pirM;
   shared.pirLedOn = pirLed;
