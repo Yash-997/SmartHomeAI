@@ -29,25 +29,23 @@ struct TelemetryFields {
   int gasRaw = 0;  // raw 12-bit ADC counts, never ppm
 };
 
-/** snprintf at out + len, advancing len. False if the text did not fit. */
-template <typename... Args>
-inline bool appendf(char* out, size_t cap, size_t& len, const char* fmt, Args... args) {
-  const int w = snprintf(out + len, cap - len, fmt, args...);
-  if (w < 0 || (size_t)w >= cap - len) return false;
-  len += (size_t)w;
-  return true;
-}
-
 /** Writes the JSON into out. Returns the length, or -1 if it didn't fit. */
 inline int buildTelemetryJson(char* out, size_t cap, const TelemetryFields& f) {
   size_t n = 0;
-  if (!appendf(out, cap, n, "{\"seq\":%llu", (unsigned long long)f.seq)) return -1;
-  if (f.hasTs && !appendf(out, cap, n, ",\"ts\":%lld", (long long)f.ts)) return -1;
-  if (f.hasTemp && !appendf(out, cap, n, ",\"temperature\":%.1f", (double)f.temperatureC)) return -1;
-  if (f.hasHum && !appendf(out, cap, n, ",\"humidity\":%.1f", (double)f.humidityPct)) return -1;
-  if (f.hasMotion && !appendf(out, cap, n, ",\"motion\":%s", f.motion ? "true" : "false")) return -1;
-  if (f.hasGas && !appendf(out, cap, n, ",\"gasRaw\":%d", f.gasRaw)) return -1;
-  if (!appendf(out, cap, n, "}")) return -1;
+  auto add = [&](const char* fmt, auto... args) -> bool {
+    int w = snprintf(out + n, cap - n, fmt, args...);
+    if (w < 0 || (size_t)w >= cap - n) return false;
+    n += (size_t)w;
+    return true;
+  };
+  if (cap == 0) return -1;
+  if (!add("{\"seq\":%llu", (unsigned long long)f.seq)) return -1;
+  if (f.hasTs && !add(",\"ts\":%lld", (long long)f.ts)) return -1;
+  if (f.hasTemp && !add(",\"temperature\":%.1f", (double)f.temperatureC)) return -1;
+  if (f.hasHum && !add(",\"humidity\":%.1f", (double)f.humidityPct)) return -1;
+  if (f.hasMotion && !add(",\"motion\":%s", f.motion ? "true" : "false")) return -1;
+  if (f.hasGas && !add(",\"gasRaw\":%d", f.gasRaw)) return -1;
+  if (!add("}")) return -1;
   return (int)n;
 }
 
@@ -100,9 +98,13 @@ class GasWarning {
   GasWarning(int warnAt, int clearBelow, int confirm) : warn_(warnAt), clear_(clearBelow), confirm_(confirm) {}
 
   bool update(int raw) {
-    const bool crossing = on_ ? raw < clear_ : raw >= warn_;  // towards the other state
-    streak_ = crossing ? streak_ + 1 : 0;
-    if (streak_ >= confirm_) { on_ = !on_; streak_ = 0; }
+    if (!on_) {
+      streak_ = (raw >= warn_) ? streak_ + 1 : 0;
+      if (streak_ >= confirm_) { on_ = true; streak_ = 0; }
+    } else {
+      streak_ = (raw < clear_) ? streak_ + 1 : 0;
+      if (streak_ >= confirm_) { on_ = false; streak_ = 0; }
+    }
     return on_;
   }
 
@@ -210,13 +212,20 @@ class MotionFilter {
     }
     if (candidate_ != stable_ && nowMs - candidateSince_ >= debounce_) {
       stable_ = candidate_;
-      (stable_ ? highSince_ : lowSince_) = nowMs;
+      if (stable_) highSince_ = nowMs;
+      else lowSince_ = nowMs;
     }
-    // Never during warm-up; otherwise while HIGH, and for hold_ after the level returns LOW.
-    motion_ = !warmingUp(nowMs) && (stable_ || (motion_ && nowMs - lowSince_ < hold_));
+    if (warmingUp(nowMs)) {
+      motion_ = false;
+    } else if (stable_) {
+      motion_ = true;
+    } else {
+      motion_ = motion_ && (nowMs - lowSince_ < hold_);
+    }
     return motion_;
   }
 
+  bool active() const { return motion_; }
   bool warmingUp(uint32_t nowMs) const { return started_ && nowMs - start_ < warmup_; }
   /** How long the debounced output has been HIGH without a break (0 when LOW). */
   uint32_t highFor(uint32_t nowMs) const { return stable_ ? nowMs - highSince_ : 0; }
@@ -274,9 +283,14 @@ class HoldTimer {
   explicit HoldTimer(uint32_t holdMs) : hold_(holdMs) {}
 
   bool update(bool active, uint32_t nowMs) {
-    activeNow_ = active;
-    if (active) lastActive_ = nowMs;
-    on_ = active || (on_ && (uint32_t)(nowMs - lastActive_) < hold_);
+    if (active) {
+      on_ = true;
+      lastActive_ = nowMs;
+      activeNow_ = true;
+    } else {
+      activeNow_ = false;
+      if (on_ && (uint32_t)(nowMs - lastActive_) >= hold_) on_ = false;
+    }
     return on_;
   }
 
@@ -338,16 +352,19 @@ inline const char* remotePirDetail(RemotePirResult r) {
 /** Send telemetry right now because motion has just started (rising edge of the filtered motion state), at most once
  *  per minGapMs (rollover-safe). lastMs == 0 means "never sent early". */
 inline bool motionStartPublishDue(bool motionNow, bool motionBefore, uint32_t nowMs, uint32_t lastMs, uint32_t minGapMs) {
-  return motionNow && !motionBefore && (lastMs == 0 || (uint32_t)(nowMs - lastMs) >= minGapMs);
+  if (!motionNow || motionBefore) return false;
+  return lastMs == 0 || (uint32_t)(nowMs - lastMs) >= minGapMs;
 }
 
 inline bool pirLedOutput(LedMode mode, bool motionNow) {
-  return mode == LedMode::Auto ? motionNow : mode == LedMode::On;
+  if (mode == LedMode::On) return true;
+  if (mode == LedMode::Off) return false;
+  return motionNow;
 }
 
 inline bool gasLedOutput(LedMode mode, bool gasWarning) {
-  // Local safety logic is never overridden; without a warning only a forced "on" lights the LED.
-  return gasWarning || mode == LedMode::On;
+  if (gasWarning) return true;          // local safety logic is never overridden
+  return mode == LedMode::On;           // "off" (and auto) show nothing extra when there is no warning
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -379,8 +396,12 @@ struct CommandCheck {
 inline bool isUuid(const char* s) {
   if (!s || strlen(s) != 36) return false;
   for (int i = 0; i < 36; i++) {
-    const bool dash = i == 8 || i == 13 || i == 18 || i == 23;
-    if (dash ? s[i] != '-' : !isxdigit((unsigned char)s[i])) return false;
+    char c = s[i];
+    if (i == 8 || i == 13 || i == 18 || i == 23) {
+      if (c != '-') return false;
+    } else if (!isxdigit((unsigned char)c)) {
+      return false;
+    }
   }
   return true;
 }
@@ -479,11 +500,19 @@ inline int buildAckJson(char* out, size_t cap, const char* id, const char* statu
 
 inline int buildStateJson(char* out, size_t cap, LedMode pirMode, bool pirOn, LedMode gasMode, bool gasOn, bool gasWarning,
                           const char* lastCommandId) {
-  size_t n = 0;
-  if (!appendf(out, cap, n, "{\"pirLed\":{\"mode\":\"%s\",\"on\":%s},\"gasLed\":{\"mode\":\"%s\",\"on\":%s},\"gasWarning\":%s",
-               ledModeName(pirMode), pirOn ? "true" : "false", ledModeName(gasMode), gasOn ? "true" : "false",
-               gasWarning ? "true" : "false")) return -1;
-  if (lastCommandId && *lastCommandId && !appendf(out, cap, n, ",\"lastCommandId\":\"%s\"", lastCommandId)) return -1;
-  if (!appendf(out, cap, n, "}")) return -1;
-  return (int)n;
+  int n = snprintf(out, cap,
+                   "{\"pirLed\":{\"mode\":\"%s\",\"on\":%s},\"gasLed\":{\"mode\":\"%s\",\"on\":%s},\"gasWarning\":%s",
+                   ledModeName(pirMode), pirOn ? "true" : "false", ledModeName(gasMode), gasOn ? "true" : "false",
+                   gasWarning ? "true" : "false");
+  if (n < 0 || (size_t)n >= cap) return -1;
+  size_t len = (size_t)n;
+  if (lastCommandId && *lastCommandId) {
+    int m = snprintf(out + len, cap - len, ",\"lastCommandId\":\"%s\"", lastCommandId);
+    if (m < 0 || (size_t)m >= cap - len) return -1;
+    len += (size_t)m;
+  }
+  if (len + 2 > cap) return -1;
+  out[len++] = '}';
+  out[len] = '\0';
+  return (int)len;
 }
